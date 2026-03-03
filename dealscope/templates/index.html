@@ -5,12 +5,99 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DealScope AI</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
-    input, button { padding: 0.6rem; }
-    input { width: 70%; }
-    button { cursor: pointer; }
-    pre { background: #f5f5f5; padding: 1rem; overflow: auto; }
-    .card { border: 1px solid #ddd; padding: 1rem; margin: 0.7rem 0; }
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-muted: #eef3fb;
+      --text: #13213a;
+      --text-muted: #52627f;
+      --border: #d7e2f1;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #0f766e;
+      --error: #b91c1c;
+    }
+
+    body {
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      max-width: 920px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    h1, h2 { color: #0f1d35; }
+    p { color: var(--text-muted); }
+
+    #ingest-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem;
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    input, button {
+      padding: 0.65rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    input {
+      width: 70%;
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    #status {
+      margin: 0.5rem 0 0.8rem;
+      font-weight: 600;
+    }
+
+    .status.info { color: var(--accent); }
+    .status.success { color: var(--success); }
+    .status.error { color: var(--error); }
+
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      overflow: auto;
+      color: #0f172a;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      margin: 0.7rem 0;
+    }
   </style>
 </head>
 <body>
@@ -45,6 +132,7 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       statusEl.textContent = 'Submitting...';
+      statusEl.className = 'status info';
       resultEl.textContent = '';
 
       const res = await fetch('/api/companies/ingest/', {
@@ -56,11 +144,13 @@
       const data = await res.json();
       if (!res.ok) {
         statusEl.textContent = 'Request failed';
+        statusEl.className = 'status error';
         resultEl.textContent = JSON.stringify(data, null, 2);
         return;
       }
 
       statusEl.textContent = 'Pipeline started. Fetching company data...';
+      statusEl.className = 'status info';
       const companyId = data.company_id;
 
       let attempts = 0;
@@ -73,6 +163,7 @@
         if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {
           clearInterval(poll);
           statusEl.textContent = `Done with status: ${companyData.status}`;
+          statusEl.className = companyData.status === 'completed' ? 'status success' : 'status error';
         }
       }, 3000);
     });
