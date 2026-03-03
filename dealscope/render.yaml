@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: dealscope-web
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: ./
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_ALLOWED_HOSTS
+        value: dealscope-web.onrender.com
+      - key: DB_ENGINE
+        value: django.db.backends.postgresql
+      - key: DB_HOST
+        fromDatabase:
+          name: dealscope-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: dealscope-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: dealscope-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: dealscope-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: dealscope-db
+          property: password
+
+  - type: worker
+    name: dealscope-worker
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: ./
+    dockerCommand: celery -A config worker -l info
+
+databases:
+  - name: dealscope-db

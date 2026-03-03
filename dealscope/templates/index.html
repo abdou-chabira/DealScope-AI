@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DealScope AI</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    input, button { padding: 0.6rem; }
+    input { width: 70%; }
+    button { cursor: pointer; }
+    pre { background: #f5f5f5; padding: 1rem; overflow: auto; }
+    .card { border: 1px solid #ddd; padding: 1rem; margin: 0.7rem 0; }
+  </style>
+</head>
+<body>
+  <h1>DealScope AI</h1>
+  <p>Submit a company URL to run scrape + AI intelligence + outreach generation.</p>
+
+  <form id="ingest-form">
+    <input id="url" type="url" placeholder="https://company.com" required>
+    <button type="submit">Analyze</button>
+  </form>
+
+  <p id="status"></p>
+  <pre id="result"></pre>
+
+  <h2>Recent Companies</h2>
+  {% for company in companies %}
+    <div class="card">
+      <strong>{{ company.name }}</strong><br>
+      {{ company.url }}<br>
+      Status: {{ company.status }}
+    </div>
+  {% empty %}
+    <p>No companies yet.</p>
+  {% endfor %}
+
+  <script>
+    const form = document.getElementById('ingest-form');
+    const urlInput = document.getElementById('url');
+    const statusEl = document.getElementById('status');
+    const resultEl = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = 'Submitting...';
+      resultEl.textContent = '';
+
+      const res = await fetch('/api/companies/ingest/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: urlInput.value.trim() }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = 'Request failed';
+        resultEl.textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+
+      statusEl.textContent = 'Pipeline started. Fetching company data...';
+      const companyId = data.company_id;
+
+      let attempts = 0;
+      const poll = setInterval(async () => {
+        attempts += 1;
+        const companyRes = await fetch(`/api/companies/${companyId}/`);
+        const companyData = await companyRes.json();
+        resultEl.textContent = JSON.stringify(companyData, null, 2);
+
+        if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {
+          clearInterval(poll);
+          statusEl.textContent = `Done with status: ${companyData.status}`;
+        }
+      }, 3000);
+    });
+  </script>
+</body>
+</html>
