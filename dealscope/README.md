@@ -11,7 +11,7 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 - AI company summary generation
 - Competitor detection (5 competitors)
 - Sales insight generation (pain points, objections, budget tier, buying signals)
-- Personalized outreach generation (cold email, LinkedIn, follow-up)
+- Multi-contact personalized outreach generation (CEO, VP Sales, RevOps; cold email + LinkedIn + follow-up)
 - REST API with Django REST Framework
 - Background processing via Celery + Redis
 - Plain HTML dashboard
@@ -125,6 +125,7 @@ flowchart LR
 - `GET /api/companies/{id}/competitors/`
 - `GET /api/companies/{id}/insight/`
 - `GET /api/companies/{id}/outreach/`
+- `GET /api/companies/{id}/outreach/?persona=ceo|vp_sales|revops`
 - `GET /api/insights/`
 
 Auth pages:

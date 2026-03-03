@@ -11,4 +11,8 @@ class CompanyOutreachListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         company_id = self.kwargs["company_id"]
-        return OutreachMessage.objects.filter(company_id=company_id, company__owner=self.request.user)
+        queryset = OutreachMessage.objects.filter(company_id=company_id, company__owner=self.request.user)
+        persona = (self.request.query_params.get("persona") or "").strip()
+        if persona:
+            queryset = queryset.filter(persona_type=persona)
+        return queryset
