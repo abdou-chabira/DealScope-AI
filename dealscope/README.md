@@ -48,6 +48,56 @@ dealscope/
 └── README.md
 ```
 
+## Architecture Diagram
+
+![DealScope Architecture](docs/diagram.png)
+
+```mermaid
+flowchart LR
+	U[User in Browser]
+	UI[Plain HTML Dashboard\nindex.html]
+	AUTH[Auth Pages\nlogin / signup / settings]
+
+	subgraph DJ["Django App (DRF + Views)"]
+		API[Companies / Insights APIs]
+		HOME[Home View]
+		PROFILE[UserProfile\nPer-user OpenAI Key]
+		TASKQ[Enqueue Pipeline Task]
+	end
+
+	subgraph ASYNC["Background Processing"]
+		CELERY[Celery Worker]
+		SCRAPE[Website Scraper\nrequests + BeautifulSoup]
+		AI[AI Service\nOpenAI Responses API]
+		PIPE[Pipeline Orchestrator\nsummary + competitors + insights + outreach]
+	end
+
+	subgraph DATA["Data Layer"]
+		PG[(PostgreSQL\nUsers, Companies, Insights,\nCompetitors, Outreach)]
+		REDIS[(Redis\nBroker + Result Backend)]
+	end
+
+	OPENAI[(OpenAI API)]
+
+	U --> UI
+	U --> AUTH
+	UI --> HOME
+	AUTH --> DJ
+	UI --> API
+	API --> TASKQ
+	TASKQ --> REDIS
+	REDIS --> CELERY
+	CELERY --> SCRAPE
+	CELERY --> PIPE
+	PIPE --> AI
+	AI --> OPENAI
+	PIPE --> PG
+	API --> PG
+	AUTH --> PROFILE
+	PROFILE --> PG
+	PROFILE -.per-user key.-> AI
+```
+
 ## Local Run (Docker)
 
 1. `copy .env.example .env`
