@@ -5,14 +5,15 @@ from django.conf import settings
 from openai import OpenAI
 
 
-def _client() -> OpenAI | None:
-    if not settings.OPENAI_API_KEY:
+def _client(api_key: str | None = None) -> OpenAI | None:
+    resolved_key = (api_key or "").strip() or settings.OPENAI_API_KEY
+    if not resolved_key:
         return None
-    return OpenAI(api_key=settings.OPENAI_API_KEY)
+    return OpenAI(api_key=resolved_key)
 
 
-def _json_completion(prompt: str, fallback: dict[str, Any]) -> dict[str, Any]:
-    client = _client()
+def _json_completion(prompt: str, fallback: dict[str, Any], api_key: str | None = None) -> dict[str, Any]:
+    client = _client(api_key)
     if client is None:
         return fallback
 
@@ -28,7 +29,7 @@ def _json_completion(prompt: str, fallback: dict[str, Any]) -> dict[str, Any]:
         return fallback
 
 
-def generate_company_summary(name: str, description: str, industry: str) -> dict[str, Any]:
+def generate_company_summary(name: str, description: str, industry: str, api_key: str | None = None) -> dict[str, Any]:
     fallback = {
         "summary": f"{name} is a company in the {industry} space.",
         "target_audience": "B2B teams",
@@ -39,10 +40,10 @@ def generate_company_summary(name: str, description: str, industry: str) -> dict
         "Return JSON only with keys: summary, target_audience, revenue_model, strengths. "
         f"Company: {name}. Industry: {industry}. Description: {description}"
     )
-    return _json_completion(prompt, fallback)
+    return _json_completion(prompt, fallback, api_key)
 
 
-def detect_competitors(name: str, description: str) -> list[dict[str, str]]:
+def detect_competitors(name: str, description: str, api_key: str | None = None) -> list[dict[str, str]]:
     fallback = [
         {"name": "Competitor A", "website": "", "reason": "Similar target market"},
         {"name": "Competitor B", "website": "", "reason": "Overlapping product category"},
@@ -55,12 +56,12 @@ def detect_competitors(name: str, description: str) -> list[dict[str, str]]:
         "Provide exactly 5 competitors. "
         f"Company: {name}. Description: {description}"
     )
-    data = _json_completion(prompt, {"competitors": fallback})
+    data = _json_completion(prompt, {"competitors": fallback}, api_key)
     competitors = data.get("competitors", fallback)
     return competitors[:5]
 
 
-def generate_sales_insights(name: str, description: str, industry: str) -> dict[str, Any]:
+def generate_sales_insights(name: str, description: str, industry: str, api_key: str | None = None) -> dict[str, Any]:
     fallback = {
         "pain_points": ["Manual workflows", "Low visibility into ROI", "Slow execution"],
         "likely_objections": ["Budget", "Implementation effort"],
@@ -71,10 +72,15 @@ def generate_sales_insights(name: str, description: str, industry: str) -> dict[
         "Return JSON only with keys: pain_points, likely_objections, budget_tier, buying_signals. "
         f"Company: {name}. Industry: {industry}. Description: {description}"
     )
-    return _json_completion(prompt, fallback)
+    return _json_completion(prompt, fallback, api_key)
 
 
-def generate_outreach_messages(name: str, summary: str, pain_points: list[str]) -> list[dict[str, str]]:
+def generate_outreach_messages(
+    name: str,
+    summary: str,
+    pain_points: list[str],
+    api_key: str | None = None,
+) -> list[dict[str, str]]:
     fallback = [
         {
             "message_type": "cold_email",
@@ -97,6 +103,6 @@ def generate_outreach_messages(name: str, summary: str, pain_points: list[str]) 
         "Provide exactly 3 messages (cold_email, linkedin, follow_up). "
         f"Company: {name}. Summary: {summary}. Pain points: {pain_points}"
     )
-    data = _json_completion(prompt, {"messages": fallback})
+    data = _json_completion(prompt, {"messages": fallback}, api_key)
     messages = data.get("messages", fallback)
     return messages[:3]

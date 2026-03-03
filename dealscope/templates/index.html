@@ -98,16 +98,48 @@
       padding: 1rem;
       margin: 0.7rem 0;
     }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .topbar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      margin-left: 0.75rem;
+    }
   </style>
 </head>
 <body>
-  <h1>DealScope AI</h1>
+  <div class="topbar">
+    <h1>DealScope AI</h1>
+    <div>
+      {% if request.user.is_authenticated %}
+        <span>Hi, {{ request.user.username }}</span>
+        <a href="/account/settings/">Settings</a>
+        <a href="/accounts/logout/">Logout</a>
+      {% else %}
+        <a href="/accounts/login/">Login</a>
+        <a href="/signup/">Create account</a>
+      {% endif %}
+    </div>
+  </div>
+
   <p>Submit a company URL to run scrape + AI intelligence + outreach generation.</p>
 
-  <form id="ingest-form">
-    <input id="url" type="url" placeholder="https://company.com" required>
-    <button type="submit">Analyze</button>
-  </form>
+  {% if request.user.is_authenticated %}
+    <form id="ingest-form">
+      <input id="url" type="url" placeholder="https://company.com" required>
+      <button type="submit">Analyze</button>
+    </form>
+  {% else %}
+    <div class="card">Please login or create an account to start analyses.</div>
+  {% endif %}
 
   <p id="status"></p>
   <pre id="result"></pre>
@@ -124,12 +156,24 @@
   {% endfor %}
 
   <script>
+    function getCookie(name) {
+      const cookies = document.cookie ? document.cookie.split(';') : [];
+      for (let i = 0; i < cookies.length; i += 1) {
+        const cookie = cookies[i].trim();
+        if (cookie.startsWith(`${name}=`)) {
+          return decodeURIComponent(cookie.substring(name.length + 1));
+        }
+      }
+      return '';
+    }
+
     const form = document.getElementById('ingest-form');
     const urlInput = document.getElementById('url');
     const statusEl = document.getElementById('status');
     const resultEl = document.getElementById('result');
 
-    form.addEventListener('submit', async (e) => {
+    if (form) {
+      form.addEventListener('submit', async (e) => {
       e.preventDefault();
       statusEl.textContent = 'Submitting...';
       statusEl.className = 'status info';
@@ -137,7 +181,10 @@
 
       const res = await fetch('/api/companies/ingest/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
         body: JSON.stringify({ url: urlInput.value.trim() }),
       });
 
@@ -167,6 +214,7 @@
         }
       }, 3000);
     });
+    }
   </script>
 </body>
 </html>

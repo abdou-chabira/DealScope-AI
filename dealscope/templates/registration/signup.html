@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up - DealScope AI</title>
+  <style>
+    body { font-family: Inter, Segoe UI, Arial, sans-serif; background: #f4f7fb; color: #13213a; }
+    .wrap { max-width: 520px; margin: 3rem auto; background: #fff; border: 1px solid #d7e2f1; border-radius: 12px; padding: 1.2rem; }
+    label { display: block; margin-top: 0.7rem; font-weight: 600; }
+    input { width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.65rem; border: 1px solid #d7e2f1; border-radius: 8px; }
+    button { margin-top: 1rem; padding: 0.65rem 0.85rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 8px; cursor: pointer; }
+    a { color: #1d4ed8; text-decoration: none; }
+    .errorlist { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Create Account</h1>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Create Account</button>
+    </form>
+    <p>Already have an account? <a href="/accounts/login/">Login</a></p>
+  </div>
+</body>
+</html>

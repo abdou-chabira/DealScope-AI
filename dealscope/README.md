@@ -4,6 +4,8 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 
 ## Features Implemented (MVP)
 
+- Account creation and login
+- Per-account OpenAI API key settings
 - Company URL ingestion endpoint
 - Website scraping (title/meta/description)
 - AI company summary generation
@@ -51,6 +53,8 @@ dealscope/
 1. `copy .env.example .env`
 2. `docker compose up --build`
 3. Open http://localhost:8000
+4. Create account at `/signup/`
+5. Save your OpenAI key at `/account/settings/`
 
 ## Local Run (without Docker)
 
@@ -73,9 +77,16 @@ dealscope/
 - `GET /api/companies/{id}/outreach/`
 - `GET /api/insights/`
 
+Auth pages:
+
+- `GET /accounts/login/`
+- `GET /signup/`
+- `GET /account/settings/`
+
 ## Deployment Notes
 
 - Web + worker can deploy to Render.
 - Redis can use Render Redis free tier.
 - PostgreSQL can use Neon free tier by setting `DB_*` env vars.
-- Set `OPENAI_API_KEY` in Render environment variables.
+- You can set a global fallback `OPENAI_API_KEY` in environment variables.
+- Each account can override with their own key in `/account/settings/`.
