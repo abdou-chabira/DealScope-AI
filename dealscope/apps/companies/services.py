@@ -1,0 +1,61 @@
+from urllib.parse import urlparse
+
+from django.db import transaction
+
+from apps.analysis.services import replace_company_competitors
+from apps.common.services.ai import (
+    detect_competitors,
+    generate_company_summary,
+    generate_outreach_messages,
+    generate_sales_insights,
+)
+from apps.common.services.scraper import scrape_company_profile
+from apps.insights.services import upsert_company_insight
+from apps.outreach.services import replace_outreach_messages
+
+from .models import Company
+
+
+def normalize_company_url(url: str) -> str:
+    return url.strip().rstrip("/")
+
+
+def infer_company_name(url: str) -> str:
+    parsed = urlparse(url)
+    return parsed.netloc.replace("www.", "")
+
+
+def get_or_create_company_from_url(url: str) -> tuple[Company, bool]:
+    normalized_url = normalize_company_url(url)
+    default_name = infer_company_name(normalized_url)
+    return Company.objects.get_or_create(
+        url=normalized_url,
+        defaults={"name": default_name, "status": Company.ProcessingStatus.PENDING},
+    )
+
+
+def run_company_intelligence_pipeline(company: Company) -> Company:
+    profile = scrape_company_profile(company.url)
+
+    company.name = profile["name"] or company.name
+    company.description = profile["description"]
+    company.industry = profile["industry"]
+    company.tech_stack = profile["tech_stack"]
+    company.save(update_fields=["name", "description", "industry", "tech_stack", "updated_at"])
+
+    summary_data = generate_company_summary(company.name, company.description, company.industry)
+    sales_data = generate_sales_insights(company.name, company.description, company.industry)
+    competitor_data = detect_competitors(company.name, company.description)
+
+    with transaction.atomic():
+        insight = upsert_company_insight(company, summary_data, sales_data)
+        replace_company_competitors(company, competitor_data)
+
+        outreach_messages = generate_outreach_messages(
+            company.name,
+            insight.summary,
+            insight.pain_points,
+        )
+        replace_outreach_messages(company, outreach_messages)
+
+    return company

@@ -67,8 +67,11 @@ dealscope/
 - `POST /api/companies/ingest/` with `{ "url": "https://example.com" }`
 - `GET /api/companies/`
 - `GET /api/companies/{id}/`
+- `POST /api/companies/{id}/reprocess/`
 - `GET /api/companies/{id}/competitors/`
+- `GET /api/companies/{id}/insight/`
 - `GET /api/companies/{id}/outreach/`
+- `GET /api/insights/`
 
 ## Deployment Notes
 
