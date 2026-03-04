@@ -10,7 +10,7 @@ from .models import UserProfile
 
 def home(request):
     companies = (
-        Company.objects.filter(owner=request.user).order_by("-created_at")[:20]
+        Company.objects.filter(owner=request.user).select_related("readiness_score").order_by("-created_at")[:20]
         if request.user.is_authenticated
         else []
     )

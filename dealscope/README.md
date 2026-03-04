@@ -11,6 +11,8 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 - AI company summary generation
 - Competitor detection (5 competitors)
 - Sales insight generation (pain points, objections, budget tier, buying signals)
+- Buyer-readiness scoring (Fit + Intent + Change + Pain weighted score with explainability)
+- Daily buyer-readiness recalculation with `daily_delta` and `weekly_delta`
 - Multi-contact personalized outreach generation (CEO, VP Sales, RevOps; cold email + LinkedIn + follow-up)
 - REST API with Django REST Framework
 - Background processing via Celery + Redis
@@ -115,6 +117,7 @@ flowchart LR
 5. `python manage.py migrate`
 6. `python manage.py runserver`
 7. In another terminal: `celery -A config worker -l info`
+8. In another terminal: `celery -A config beat -l info`
 
 ## Key API Endpoints
 
@@ -127,6 +130,17 @@ flowchart LR
 - `GET /api/companies/{id}/outreach/`
 - `GET /api/companies/{id}/outreach/?persona=ceo|vp_sales|revops`
 - `GET /api/insights/`
+- `GET /api/readiness/`
+- `GET /api/readiness/?min_score=60&readiness_band=warm`
+- `GET /api/companies/?min_readiness=70&ordering=-readiness`
+- `GET /api/companies/{id}/readiness/`
+
+The readiness payload includes:
+
+- `daily_delta`: difference vs latest prior daily snapshot
+- `daily_trend_label`: `up` | `down` | `flat` | `unknown`
+- `weekly_delta`: difference vs score snapshot from at least 7 days earlier
+- `weekly_trend_label`: `up` | `down` | `flat` | `unknown`
 
 Auth pages:
 

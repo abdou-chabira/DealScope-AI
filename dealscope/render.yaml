@@ -39,5 +39,12 @@ services:
     dockerContext: ./
     dockerCommand: celery -A config worker -l info
 
+  - type: worker
+    name: dealscope-beat
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: ./
+    dockerCommand: celery -A config beat -l info
+
 databases:
   - name: dealscope-db

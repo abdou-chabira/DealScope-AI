@@ -151,6 +151,50 @@
       margin-bottom: 0.25rem;
       color: #0f172a;
     }
+
+    .readiness-block {
+      margin-top: 0.55rem;
+      padding-top: 0.5rem;
+      border-top: 1px dashed var(--border);
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .trend-badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 0.1rem 0.5rem;
+      margin-left: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .trend-up {
+      color: var(--success);
+      border-color: #99f6e4;
+      background: #ecfeff;
+    }
+
+    .trend-down {
+      color: var(--error);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .trend-flat {
+      color: #475569;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .trend-unknown {
+      color: #64748b;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
   </style>
 </head>
 <body>
@@ -182,6 +226,9 @@
   <p id="status"></p>
   <pre id="result"></pre>
 
+  <h2>Live Readiness</h2>
+  <div id="live-readiness" class="card">No readiness data yet.</div>
+
   <h2>Persona Outreach</h2>
   <div id="outreach-groups" class="card">No outreach generated yet.</div>
 
@@ -191,6 +238,49 @@
       <strong>{{ company.name }}</strong><br>
       {{ company.url }}<br>
       Status: {{ company.status }}
+      {% if company.readiness_score %}
+        <div class="readiness-block">
+          Readiness: <strong>{{ company.readiness_score.score }}/100</strong>
+          ({{ company.readiness_score.readiness_band }})<br>
+          Daily:
+          {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
+            {{ company.readiness_score.daily_delta }}
+          {% else %}
+            N/A
+          {% endif %}
+          {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
+            {% if company.readiness_score.daily_delta > 0 %}
+              <span class="trend-badge trend-up">up</span>
+            {% elif company.readiness_score.daily_delta < 0 %}
+              <span class="trend-badge trend-down">down</span>
+            {% else %}
+              <span class="trend-badge trend-flat">flat</span>
+            {% endif %}
+          {% else %}
+            <span class="trend-badge trend-unknown">unknown</span>
+          {% endif %}
+          <br>
+          Weekly:
+          {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
+            {{ company.readiness_score.weekly_delta }}
+          {% else %}
+            N/A
+          {% endif %}
+          {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
+            {% if company.readiness_score.weekly_delta > 0 %}
+              <span class="trend-badge trend-up">up</span>
+            {% elif company.readiness_score.weekly_delta < 0 %}
+              <span class="trend-badge trend-down">down</span>
+            {% else %}
+              <span class="trend-badge trend-flat">flat</span>
+            {% endif %}
+          {% else %}
+            <span class="trend-badge trend-unknown">unknown</span>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="readiness-block">Readiness: Not calculated yet.</div>
+      {% endif %}
     </div>
   {% empty %}
     <p>No companies yet.</p>
@@ -212,6 +302,7 @@
     const urlInput = document.getElementById('url');
     const statusEl = document.getElementById('status');
     const resultEl = document.getElementById('result');
+    const liveReadinessEl = document.getElementById('live-readiness');
     const outreachGroupsEl = document.getElementById('outreach-groups');
 
     function toPersonaLabel(persona) {
@@ -278,12 +369,49 @@
       outreachGroupsEl.innerHTML = html;
     }
 
+    function trendLabelFromDelta(delta) {
+      if (delta === null || delta === undefined) return 'unknown';
+      if (delta > 0) return 'up';
+      if (delta < 0) return 'down';
+      return 'flat';
+    }
+
+    function trendBadgeFromDelta(delta) {
+      const trendLabel = trendLabelFromDelta(delta);
+      return `<span class="trend-badge trend-${trendLabel}">${trendLabel}</span>`;
+    }
+
+    function renderLiveReadiness(readinessScore) {
+      if (!readinessScore) {
+        liveReadinessEl.className = 'card';
+        liveReadinessEl.innerHTML = 'Readiness is not calculated yet.';
+        return;
+      }
+
+      const dailyDeltaText = readinessScore.daily_delta ?? 'N/A';
+      const weeklyDeltaText = readinessScore.weekly_delta ?? 'N/A';
+
+      liveReadinessEl.className = 'card';
+      liveReadinessEl.innerHTML = `
+        <div>
+          <strong>${readinessScore.score}/100</strong> (${readinessScore.readiness_band || 'park'})
+        </div>
+        <div style="margin-top: 0.4rem; color: var(--text-muted);">
+          Daily: ${dailyDeltaText} ${trendBadgeFromDelta(readinessScore.daily_delta)}
+        </div>
+        <div style="margin-top: 0.2rem; color: var(--text-muted);">
+          Weekly: ${weeklyDeltaText} ${trendBadgeFromDelta(readinessScore.weekly_delta)}
+        </div>
+      `;
+    }
+
     if (form) {
       form.addEventListener('submit', async (e) => {
       e.preventDefault();
       statusEl.textContent = 'Submitting...';
       statusEl.className = 'status info';
       resultEl.textContent = '';
+      renderLiveReadiness(null);
       renderPersonaOutreach([]);
 
       const res = await fetch('/api/companies/ingest/', {
@@ -300,6 +428,7 @@
         statusEl.textContent = 'Request failed';
         statusEl.className = 'status error';
         resultEl.textContent = JSON.stringify(data, null, 2);
+        renderLiveReadiness(null);
         return;
       }
 
@@ -313,6 +442,7 @@
         const companyRes = await fetch(`/api/companies/${companyId}/`);
         const companyData = await companyRes.json();
         resultEl.textContent = JSON.stringify(companyData, null, 2);
+        renderLiveReadiness(companyData.readiness_score || null);
         renderPersonaOutreach(companyData.outreach_messages || []);
 
         if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {

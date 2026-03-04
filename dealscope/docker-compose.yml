@@ -23,6 +23,17 @@ services:
       - db
       - redis
 
+  beat:
+    build: .
+    command: celery -A config beat -l info
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    depends_on:
+      - db
+      - redis
+
   db:
     image: postgres:16
     environment:

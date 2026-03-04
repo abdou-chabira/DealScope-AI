@@ -11,7 +11,7 @@ from apps.common.services.ai import (
     generate_sales_insights,
 )
 from apps.common.services.scraper import scrape_company_profile
-from apps.insights.services import upsert_company_insight
+from apps.insights.services import upsert_buyer_readiness_score, upsert_company_insight
 from apps.outreach.services import replace_outreach_messages
 
 from .models import Company
@@ -70,5 +70,6 @@ def run_company_intelligence_pipeline(company: Company) -> Company:
             user_openai_api_key,
         )
         replace_outreach_messages(company, outreach_messages)
+        upsert_buyer_readiness_score(company, insight)
 
     return company
