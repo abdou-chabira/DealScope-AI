@@ -6,4 +6,4 @@ from .models import OutreachMessage
 class OutreachMessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = OutreachMessage
-        fields = ["id", "message_type", "subject", "body", "created_at"]
+        fields = ["id", "persona_type", "message_type", "subject", "body", "created_at"]

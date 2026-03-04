@@ -1,3 +1,5 @@
+from django.shortcuts import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -9,11 +11,13 @@ from .tasks import run_company_pipeline
 
 
 class CompanyCreateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def post(self, request):
         serializer = CompanyCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        company, created = get_or_create_company_from_url(serializer.validated_data["url"])
+        company, created = get_or_create_company_from_url(serializer.validated_data["url"], request.user)
 
         if created or company.status in {
             Company.ProcessingStatus.FAILED,
@@ -35,18 +39,26 @@ class CompanyCreateAPIView(APIView):
 
 
 class CompanyDetailAPIView(generics.RetrieveAPIView):
-    queryset = Company.objects.all()
     serializer_class = CompanyDetailSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Company.objects.filter(owner=self.request.user)
 
 
 class CompanyListAPIView(generics.ListAPIView):
-    queryset = Company.objects.all().order_by("-created_at")
     serializer_class = CompanyDetailSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Company.objects.filter(owner=self.request.user).order_by("-created_at")
 
 
 class CompanyReprocessAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def post(self, request, pk: int):
-        company = Company.objects.get(pk=pk)
+        company = get_object_or_404(Company, pk=pk, owner=request.user)
         company.status = Company.ProcessingStatus.PENDING
         company.last_error = ""
         company.save(update_fields=["status", "last_error", "updated_at"])

@@ -5,14 +5,15 @@ from django.conf import settings
 from openai import OpenAI
 
 
-def _client() -> OpenAI | None:
-    if not settings.OPENAI_API_KEY:
+def _client(api_key: str | None = None) -> OpenAI | None:
+    resolved_key = (api_key or "").strip() or settings.OPENAI_API_KEY
+    if not resolved_key:
         return None
-    return OpenAI(api_key=settings.OPENAI_API_KEY)
+    return OpenAI(api_key=resolved_key)
 
 
-def _json_completion(prompt: str, fallback: dict[str, Any]) -> dict[str, Any]:
-    client = _client()
+def _json_completion(prompt: str, fallback: dict[str, Any], api_key: str | None = None) -> dict[str, Any]:
+    client = _client(api_key)
     if client is None:
         return fallback
 
@@ -28,7 +29,7 @@ def _json_completion(prompt: str, fallback: dict[str, Any]) -> dict[str, Any]:
         return fallback
 
 
-def generate_company_summary(name: str, description: str, industry: str) -> dict[str, Any]:
+def generate_company_summary(name: str, description: str, industry: str, api_key: str | None = None) -> dict[str, Any]:
     fallback = {
         "summary": f"{name} is a company in the {industry} space.",
         "target_audience": "B2B teams",
@@ -39,10 +40,10 @@ def generate_company_summary(name: str, description: str, industry: str) -> dict
         "Return JSON only with keys: summary, target_audience, revenue_model, strengths. "
         f"Company: {name}. Industry: {industry}. Description: {description}"
     )
-    return _json_completion(prompt, fallback)
+    return _json_completion(prompt, fallback, api_key)
 
 
-def detect_competitors(name: str, description: str) -> list[dict[str, str]]:
+def detect_competitors(name: str, description: str, api_key: str | None = None) -> list[dict[str, str]]:
     fallback = [
         {"name": "Competitor A", "website": "", "reason": "Similar target market"},
         {"name": "Competitor B", "website": "", "reason": "Overlapping product category"},
@@ -55,12 +56,12 @@ def detect_competitors(name: str, description: str) -> list[dict[str, str]]:
         "Provide exactly 5 competitors. "
         f"Company: {name}. Description: {description}"
     )
-    data = _json_completion(prompt, {"competitors": fallback})
+    data = _json_completion(prompt, {"competitors": fallback}, api_key)
     competitors = data.get("competitors", fallback)
     return competitors[:5]
 
 
-def generate_sales_insights(name: str, description: str, industry: str) -> dict[str, Any]:
+def generate_sales_insights(name: str, description: str, industry: str, api_key: str | None = None) -> dict[str, Any]:
     fallback = {
         "pain_points": ["Manual workflows", "Low visibility into ROI", "Slow execution"],
         "likely_objections": ["Budget", "Implementation effort"],
@@ -71,32 +72,97 @@ def generate_sales_insights(name: str, description: str, industry: str) -> dict[
         "Return JSON only with keys: pain_points, likely_objections, budget_tier, buying_signals. "
         f"Company: {name}. Industry: {industry}. Description: {description}"
     )
-    return _json_completion(prompt, fallback)
+    return _json_completion(prompt, fallback, api_key)
 
 
-def generate_outreach_messages(name: str, summary: str, pain_points: list[str]) -> list[dict[str, str]]:
+def generate_outreach_messages(
+    name: str,
+    summary: str,
+    pain_points: list[str],
+    api_key: str | None = None,
+) -> list[dict[str, str]]:
+    primary_pain = ", ".join(pain_points[:2]) if pain_points else "pipeline execution bottlenecks"
     fallback = [
         {
+            "persona_type": "ceo",
             "message_type": "cold_email",
-            "subject": f"Idea to accelerate {name} sales research",
-            "body": f"Hi team, based on your profile ({summary}), we can help reduce manual research around {', '.join(pain_points[:2])}. Open to a quick chat?",
+            "subject": f"{name}: quick idea to improve revenue efficiency",
+            "body": f"Hi, I looked at {name} ({summary}). We help leadership teams reduce go-to-market inefficiencies around {primary_pain} while improving forecast confidence. Open to a 15-minute discussion?",
         },
         {
+            "persona_type": "ceo",
             "message_type": "linkedin",
             "subject": "",
-            "body": f"Hi, noticed what {name} is building. We help teams solve {', '.join(pain_points[:2])}. Happy to share a short idea if relevant.",
+            "body": f"Impressed by what {name} is building. We help CEOs improve GTM clarity and execution in areas like {primary_pain}. Happy to share a short idea if useful.",
         },
         {
+            "persona_type": "ceo",
             "message_type": "follow_up",
-            "subject": f"Following up: {name} growth ops",
-            "body": "Circling back in case this is useful — I can share a 3-point plan tailored to your current GTM priorities.",
+            "subject": f"Following up: {name} strategic GTM leverage",
+            "body": "Following up in case this is relevant — I can share a concise benchmark on where similar companies unlocked faster commercial execution.",
+        },
+        {
+            "persona_type": "vp_sales",
+            "message_type": "cold_email",
+            "subject": f"Idea to improve {name} pipeline conversion",
+            "body": f"Hi, based on {name}'s positioning, we can help sales teams reduce friction around {primary_pain} and improve meeting-to-opportunity conversion. Worth a quick chat?",
+        },
+        {
+            "persona_type": "vp_sales",
+            "message_type": "linkedin",
+            "subject": "",
+            "body": f"We help VP Sales teams fix pipeline leakage tied to {primary_pain}. If useful, I can share a 3-step playbook tailored to {name}.",
+        },
+        {
+            "persona_type": "vp_sales",
+            "message_type": "follow_up",
+            "subject": f"Following up: {name} pipeline acceleration",
+            "body": "Circling back — happy to share examples of how similar teams improved pipeline velocity without adding rep overhead.",
+        },
+        {
+            "persona_type": "revops",
+            "message_type": "cold_email",
+            "subject": f"{name}: RevOps idea for cleaner GTM execution",
+            "body": f"Hi, we help RevOps teams standardize workflows and improve visibility around {primary_pain}, leading to better attribution and forecasting. Open to comparing notes?",
+        },
+        {
+            "persona_type": "revops",
+            "message_type": "linkedin",
+            "subject": "",
+            "body": f"Quick thought for {name}: we help RevOps teams remove process debt tied to {primary_pain} and improve handoff consistency. Happy to share details.",
+        },
+        {
+            "persona_type": "revops",
+            "message_type": "follow_up",
+            "subject": f"Following up: RevOps workflow quality at {name}",
+            "body": "Following up in case this helps — I can send a short checklist to diagnose workflow and data quality gaps in GTM ops.",
         },
     ]
     prompt = (
-        "Return JSON only as {\"messages\":[{\"message_type\":\"cold_email|linkedin|follow_up\",\"subject\":\"\",\"body\":\"\"}]}. "
-        "Provide exactly 3 messages (cold_email, linkedin, follow_up). "
+        "Return JSON only as {\"messages\":[{\"persona_type\":\"ceo|vp_sales|revops\",\"message_type\":\"cold_email|linkedin|follow_up\",\"subject\":\"\",\"body\":\"\"}]}. "
+        "Provide exactly 9 messages total: for each persona (ceo, vp_sales, revops), include one cold_email, one linkedin, and one follow_up. "
         f"Company: {name}. Summary: {summary}. Pain points: {pain_points}"
     )
-    data = _json_completion(prompt, {"messages": fallback})
+    data = _json_completion(prompt, {"messages": fallback}, api_key)
     messages = data.get("messages", fallback)
-    return messages[:3]
+    normalized_messages: list[dict[str, str]] = []
+    valid_personas = {"ceo", "vp_sales", "revops"}
+    valid_message_types = {"cold_email", "linkedin", "follow_up"}
+
+    for message in messages:
+        persona_type = (message.get("persona_type") or "vp_sales").strip().lower()
+        message_type = (message.get("message_type") or "cold_email").strip().lower()
+        if persona_type not in valid_personas or message_type not in valid_message_types:
+            continue
+        normalized_messages.append(
+            {
+                "persona_type": persona_type,
+                "message_type": message_type,
+                "subject": (message.get("subject") or "")[:255],
+                "body": message.get("body", ""),
+            }
+        )
+
+    if not normalized_messages:
+        return fallback
+    return normalized_messages[:9]

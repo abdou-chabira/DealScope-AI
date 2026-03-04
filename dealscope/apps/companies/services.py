@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from urllib.parse import urlparse
 
 from django.db import transaction
@@ -15,6 +16,8 @@ from apps.outreach.services import replace_outreach_messages
 
 from .models import Company
 
+User = get_user_model()
+
 
 def normalize_company_url(url: str) -> str:
     return url.strip().rstrip("/")
@@ -25,16 +28,25 @@ def infer_company_name(url: str) -> str:
     return parsed.netloc.replace("www.", "")
 
 
-def get_or_create_company_from_url(url: str) -> tuple[Company, bool]:
+def get_or_create_company_from_url(url: str, owner: User) -> tuple[Company, bool]:
     normalized_url = normalize_company_url(url)
     default_name = infer_company_name(normalized_url)
     return Company.objects.get_or_create(
+        owner=owner,
         url=normalized_url,
         defaults={"name": default_name, "status": Company.ProcessingStatus.PENDING},
     )
 
 
+def _resolve_openai_api_key_for_company(company: Company) -> str:
+    if not company.owner:
+        return ""
+    profile = getattr(company.owner, "profile", None)
+    return (profile.openai_api_key if profile else "") or ""
+
+
 def run_company_intelligence_pipeline(company: Company) -> Company:
+    user_openai_api_key = _resolve_openai_api_key_for_company(company)
     profile = scrape_company_profile(company.url)
 
     company.name = profile["name"] or company.name
@@ -43,9 +55,9 @@ def run_company_intelligence_pipeline(company: Company) -> Company:
     company.tech_stack = profile["tech_stack"]
     company.save(update_fields=["name", "description", "industry", "tech_stack", "updated_at"])
 
-    summary_data = generate_company_summary(company.name, company.description, company.industry)
-    sales_data = generate_sales_insights(company.name, company.description, company.industry)
-    competitor_data = detect_competitors(company.name, company.description)
+    summary_data = generate_company_summary(company.name, company.description, company.industry, user_openai_api_key)
+    sales_data = generate_sales_insights(company.name, company.description, company.industry, user_openai_api_key)
+    competitor_data = detect_competitors(company.name, company.description, user_openai_api_key)
 
     with transaction.atomic():
         insight = upsert_company_insight(company, summary_data, sales_data)
@@ -55,6 +67,7 @@ def run_company_intelligence_pipeline(company: Company) -> Company:
             company.name,
             insight.summary,
             insight.pain_points,
+            user_openai_api_key,
         )
         replace_outreach_messages(company, outreach_messages)
 
