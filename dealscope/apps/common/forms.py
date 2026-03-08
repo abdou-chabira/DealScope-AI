@@ -16,6 +16,10 @@ class SignUpForm(UserCreationForm):
 
 
 class OpenAIKeyForm(forms.ModelForm):
+    openai_integration_enabled = forms.BooleanField(
+        label="Enable OpenAI integration for this account",
+        required=False,
+    )
     openai_api_key = forms.CharField(
         label="OpenAI API Key",
         required=False,
@@ -24,4 +28,4 @@ class OpenAIKeyForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ["openai_api_key"]
+        fields = ["openai_integration_enabled", "openai_api_key"]

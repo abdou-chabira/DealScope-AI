@@ -6,6 +6,7 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 
 - Account creation and login
 - Per-account OpenAI API key settings
+- Per-account OpenAI integration toggle (enable/disable)
 - Automatic AI provider fallback (OpenAI -> free OpenAI-compatible provider -> safe defaults)
 - Company URL ingestion endpoint
 - Website scraping (title/meta/description)
@@ -156,6 +157,7 @@ Auth pages:
 - PostgreSQL can use Neon free tier by setting `DB_*` env vars.
 - You can set a global fallback `OPENAI_API_KEY` in environment variables.
 - Each account can override with their own key in `/account/settings/`.
+- Each account can also disable OpenAI entirely from `/account/settings/`; when disabled, requests skip OpenAI and use fallback provider/default outputs.
 - If no OpenAI key is available, the app can use a free OpenAI-compatible provider by setting:
 	- `FALLBACK_AI_API_KEY`
 	- `FALLBACK_AI_MODEL` (default: `llama-3.3-70b-versatile`)
