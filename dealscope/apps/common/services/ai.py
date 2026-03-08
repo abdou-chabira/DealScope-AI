@@ -1,32 +1,56 @@
 import json
+import logging
 from typing import Any
 
 from django.conf import settings
 from openai import OpenAI
 
 
-def _client(api_key: str | None = None) -> OpenAI | None:
+logger = logging.getLogger(__name__)
+
+
+def _openai_client(api_key: str | None = None) -> OpenAI | None:
     resolved_key = (api_key or "").strip() or settings.OPENAI_API_KEY
     if not resolved_key:
         return None
     return OpenAI(api_key=resolved_key)
 
 
-def _json_completion(prompt: str, fallback: dict[str, Any], api_key: str | None = None) -> dict[str, Any]:
-    client = _client(api_key)
-    if client is None:
-        return fallback
+def _fallback_client() -> OpenAI | None:
+    fallback_key = settings.FALLBACK_AI_API_KEY.strip()
+    if not fallback_key:
+        return None
+    return OpenAI(api_key=fallback_key, base_url=settings.FALLBACK_AI_BASE_URL)
 
-    completion = client.responses.create(
-        model=settings.OPENAI_MODEL,
-        input=prompt,
-        temperature=0.2,
-    )
-    text = completion.output_text.strip()
+
+def _try_json_completion(client: OpenAI, model: str, prompt: str) -> dict[str, Any] | None:
     try:
+        completion = client.responses.create(
+            model=model,
+            input=prompt,
+            temperature=0.2,
+        )
+        text = completion.output_text.strip()
         return json.loads(text)
-    except json.JSONDecodeError:
-        return fallback
+    except Exception as exc:  # noqa: BLE001 - we want graceful provider fallback
+        logger.warning("AI completion failed for model '%s': %s", model, exc)
+        return None
+
+
+def _json_completion(prompt: str, fallback: dict[str, Any], api_key: str | None = None) -> dict[str, Any]:
+    primary_client = _openai_client(api_key)
+    if primary_client is not None:
+        primary_response = _try_json_completion(primary_client, settings.OPENAI_MODEL, prompt)
+        if primary_response is not None:
+            return primary_response
+
+    fallback_client = _fallback_client()
+    if fallback_client is not None:
+        fallback_response = _try_json_completion(fallback_client, settings.FALLBACK_AI_MODEL, prompt)
+        if fallback_response is not None:
+            return fallback_response
+
+    return fallback
 
 
 def generate_company_summary(name: str, description: str, industry: str, api_key: str | None = None) -> dict[str, Any]:

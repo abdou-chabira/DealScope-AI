@@ -83,6 +83,9 @@ REST_FRAMEWORK = {
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+FALLBACK_AI_API_KEY = os.getenv("FALLBACK_AI_API_KEY", "")
+FALLBACK_AI_MODEL = os.getenv("FALLBACK_AI_MODEL", "llama-3.3-70b-versatile")
+FALLBACK_AI_BASE_URL = os.getenv("FALLBACK_AI_BASE_URL", "https://api.groq.com/openai/v1")
 
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")

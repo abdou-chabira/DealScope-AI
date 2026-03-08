@@ -6,6 +6,7 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 
 - Account creation and login
 - Per-account OpenAI API key settings
+- Automatic AI provider fallback (OpenAI -> free OpenAI-compatible provider -> safe defaults)
 - Company URL ingestion endpoint
 - Website scraping (title/meta/description)
 - AI company summary generation
@@ -106,7 +107,7 @@ flowchart LR
 2. `docker compose up --build`
 3. Open http://localhost:8000
 4. Create account at `/signup/`
-5. Save your OpenAI key at `/account/settings/`
+5. Optional: Save your OpenAI key at `/account/settings/`
 
 ## Local Run (without Docker)
 
@@ -155,3 +156,7 @@ Auth pages:
 - PostgreSQL can use Neon free tier by setting `DB_*` env vars.
 - You can set a global fallback `OPENAI_API_KEY` in environment variables.
 - Each account can override with their own key in `/account/settings/`.
+- If no OpenAI key is available, the app can use a free OpenAI-compatible provider by setting:
+	- `FALLBACK_AI_API_KEY`
+	- `FALLBACK_AI_MODEL` (default: `llama-3.3-70b-versatile`)
+	- `FALLBACK_AI_BASE_URL` (default: `https://api.groq.com/openai/v1`)
