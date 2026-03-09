@@ -9,6 +9,9 @@
     .wrap { max-width: 520px; margin: 3rem auto; background: #fff; border: 1px solid #d7e2f1; border-radius: 12px; padding: 1.2rem; }
     label { display: block; margin-top: 0.7rem; font-weight: 600; }
     input { width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.65rem; border: 1px solid #d7e2f1; border-radius: 8px; }
+    input[type="checkbox"] { width: auto; margin-right: 0.5rem; }
+    .checkbox-row { display: flex; align-items: center; margin-top: 0.8rem; }
+    .checkbox-row label { margin: 0; font-weight: 600; }
     button { margin-top: 1rem; padding: 0.65rem 0.85rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 8px; cursor: pointer; }
     a { color: #1d4ed8; text-decoration: none; }
     .hint { color: #52627f; font-size: 0.92rem; }
@@ -17,10 +20,15 @@
 <body>
   <div class="wrap">
     <h1>Account Settings</h1>
-    <p class="hint">Save your personal OpenAI API key for company analysis jobs.</p>
+    <p class="hint">Control whether your account uses OpenAI, and optionally save your personal OpenAI key.</p>
     <form method="post">
       {% csrf_token %}
-      {{ form.as_p }}
+      <div class="checkbox-row">
+        {{ form.openai_integration_enabled }}
+        <label for="{{ form.openai_integration_enabled.id_for_label }}">{{ form.openai_integration_enabled.label }}</label>
+      </div>
+      <label for="{{ form.openai_api_key.id_for_label }}">{{ form.openai_api_key.label }}</label>
+      {{ form.openai_api_key }}
       <button type="submit">Save</button>
     </form>
     <p><a href="/">Back to dashboard</a></p>

@@ -5,3 +5,7 @@ __pycache__/
 .venv/
 staticfiles/
 .pytest_cache/
+
+# Celery Beat local schedule database files
+celerybeat-schedule
+celerybeat-schedule.*

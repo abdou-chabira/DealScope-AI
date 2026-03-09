@@ -6,11 +6,15 @@ AI Deal Intelligence & Competitor Tracker for Sales Teams.
 
 - Account creation and login
 - Per-account OpenAI API key settings
+- Per-account OpenAI integration toggle (enable/disable)
+- Automatic AI provider fallback (OpenAI -> free OpenAI-compatible provider -> safe defaults)
 - Company URL ingestion endpoint
 - Website scraping (title/meta/description)
 - AI company summary generation
 - Competitor detection (5 competitors)
 - Sales insight generation (pain points, objections, budget tier, buying signals)
+- Buyer-readiness scoring (Fit + Intent + Change + Pain weighted score with explainability)
+- Daily buyer-readiness recalculation with `daily_delta` and `weekly_delta`
 - Multi-contact personalized outreach generation (CEO, VP Sales, RevOps; cold email + LinkedIn + follow-up)
 - REST API with Django REST Framework
 - Background processing via Celery + Redis
@@ -104,7 +108,7 @@ flowchart LR
 2. `docker compose up --build`
 3. Open http://localhost:8000
 4. Create account at `/signup/`
-5. Save your OpenAI key at `/account/settings/`
+5. Optional: Save your OpenAI key at `/account/settings/`
 
 ## Local Run (without Docker)
 
@@ -115,6 +119,7 @@ flowchart LR
 5. `python manage.py migrate`
 6. `python manage.py runserver`
 7. In another terminal: `celery -A config worker -l info`
+8. In another terminal: `celery -A config beat -l info`
 
 ## Key API Endpoints
 
@@ -127,6 +132,17 @@ flowchart LR
 - `GET /api/companies/{id}/outreach/`
 - `GET /api/companies/{id}/outreach/?persona=ceo|vp_sales|revops`
 - `GET /api/insights/`
+- `GET /api/readiness/`
+- `GET /api/readiness/?min_score=60&readiness_band=warm`
+- `GET /api/companies/?min_readiness=70&ordering=-readiness`
+- `GET /api/companies/{id}/readiness/`
+
+The readiness payload includes:
+
+- `daily_delta`: difference vs latest prior daily snapshot
+- `daily_trend_label`: `up` | `down` | `flat` | `unknown`
+- `weekly_delta`: difference vs score snapshot from at least 7 days earlier
+- `weekly_trend_label`: `up` | `down` | `flat` | `unknown`
 
 Auth pages:
 
@@ -141,3 +157,8 @@ Auth pages:
 - PostgreSQL can use Neon free tier by setting `DB_*` env vars.
 - You can set a global fallback `OPENAI_API_KEY` in environment variables.
 - Each account can override with their own key in `/account/settings/`.
+- Each account can also disable OpenAI entirely from `/account/settings/`; when disabled, requests skip OpenAI and use fallback provider/default outputs.
+- If no OpenAI key is available, the app can use a free OpenAI-compatible provider by setting:
+	- `FALLBACK_AI_API_KEY`
+	- `FALLBACK_AI_MODEL` (default: `llama-3.3-70b-versatile`)
+	- `FALLBACK_AI_BASE_URL` (default: `https://api.groq.com/openai/v1`)
