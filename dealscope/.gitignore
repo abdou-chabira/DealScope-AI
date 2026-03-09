@@ -9,3 +9,6 @@ staticfiles/
 # Celery Beat local schedule database files
 celerybeat-schedule
 celerybeat-schedule.*
+
+# macOS system files
+.DS_Store
