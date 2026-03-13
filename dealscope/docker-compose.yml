@@ -2,7 +2,7 @@ version: "3"
 
 services:
   web:
-    build: ..
+    build: .
     container_name: dealscope-ai-prod
     restart: always
     env_file:
@@ -15,7 +15,7 @@ services:
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000
 
   migrate:
-    build: ..
+    build: .
     container_name: dealscope-ai-migrate-prod
     env_file:
       - ./.env
@@ -28,7 +28,7 @@ services:
     restart: always
 
   celery:
-    build: ..
+    build: .
     container_name: dealscope-ai-celery-prod
     restart: always
     env_file:
@@ -39,7 +39,7 @@ services:
     command: celery -A config worker --loglevel=info
 
   celery-beat:
-    build: ..
+    build: .
     container_name: dealscope-ai-celery-beat-prod
     restart: always
     env_file:
