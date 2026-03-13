@@ -1,0 +1,52 @@
+version: "3"
+
+services:
+  web:
+    image: dealscope-ai:latest
+    container_name: dealscope-ai-prod
+    restart: always
+    env_file:
+      - ./dealscope/.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - migrate
+      - redis
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000
+
+  migrate:
+    image: dealscope-ai:latest
+    container_name: dealscope-ai-migrate-prod
+    env_file:
+      - ./dealscope/.env
+    command: python manage.py migrate
+    depends_on: []
+
+  redis:
+    image: redis:7
+    container_name: dealscope-ai-redis-prod
+    restart: always
+
+  celery:
+    image: dealscope-ai:latest
+    container_name: dealscope-ai-celery-prod
+    restart: always
+    env_file:
+      - ./dealscope/.env
+    depends_on:
+      - redis
+      - web
+    command: celery -A config worker --loglevel=info
+
+  celery-beat:
+    image: dealscope-ai:latest
+    container_name: dealscope-ai-celery-beat-prod
+    restart: always
+    env_file:
+      - ./dealscope/.env
+    depends_on:
+      - redis
+      - web
+    command: celery -A config beat --loglevel=info
+
+# No db service: Use GCP PostgreSQL. Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD in .env
