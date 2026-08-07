@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "apps.insights",
     "apps.outreach",
     "apps.analysis",
+    "apps.signals",
     "apps.common",
 ]
 
@@ -90,10 +91,18 @@ FALLBACK_AI_BASE_URL = os.getenv("FALLBACK_AI_BASE_URL", "https://api.groq.com/o
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")
 CELERY_BEAT_SCHEDULE = {
+    "collect-signals-daily": {
+        "task": "apps.signals.tasks.collect_signals_for_all_companies",
+        "schedule": crontab(hour=1, minute=0),
+    },
+    "track-competitor-changes-daily": {
+        "task": "apps.analysis.tasks.track_all_competitor_changes",
+        "schedule": crontab(hour=1, minute=30),
+    },
     "recalculate-buyer-readiness-daily": {
         "task": "apps.insights.tasks.recalculate_buyer_readiness_scores_daily",
         "schedule": crontab(hour=2, minute=0),
-    }
+    },
 }
 
 LOGIN_REDIRECT_URL = "/"

@@ -4,287 +4,632 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DealScope AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #f4f7fb;
-      --surface: #ffffff;
-      --surface-muted: #eef3fb;
-      --text: #13213a;
-      --text-muted: #52627f;
-      --border: #d7e2f1;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --success: #0f766e;
-      --error: #b91c1c;
+    @property --ring {
+      syntax: '<number>';
+      inherits: false;
+      initial-value: 0;
     }
+
+    :root {
+      --bg-0: #070912;
+      --bg-1: #0b1020;
+      --surface: rgba(255, 255, 255, 0.045);
+      --surface-2: rgba(255, 255, 255, 0.07);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eaf0fb;
+      --text-muted: #93a1bd;
+      --accent: #6366f1;
+      --accent-2: #a855f7;
+      --accent-3: #22d3ee;
+      --success: #34d399;
+      --error: #fb7185;
+      --warn: #fbbf24;
+      --grad: linear-gradient(120deg, #818cf8 0%, #c084fc 45%, #22d3ee 100%);
+      --shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7);
+      --radius: 18px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      --display: 'Space Grotesk', var(--font);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
 
     body {
-      font-family: Inter, Segoe UI, Arial, sans-serif;
-      max-width: 920px;
-      margin: 2rem auto;
-      padding: 0 1rem;
-      background: var(--bg);
+      font-family: var(--font);
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-0);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
 
-    h1, h2 { color: #0f1d35; }
-    p { color: var(--text-muted); }
-
-    #ingest-form {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.9rem;
-      display: flex;
-      gap: 0.6rem;
-      margin-bottom: 1rem;
+    /* ---------- Animated aurora background ---------- */
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      background:
+        radial-gradient(1200px 800px at 80% -10%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(1000px 700px at 0% 10%, rgba(34, 211, 238, 0.12), transparent 55%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.55;
+      animation: float 22s ease-in-out infinite;
+    }
+    .orb.a { width: 460px; height: 460px; background: #6d28d9; top: -120px; left: -80px; }
+    .orb.b { width: 520px; height: 520px; background: #0ea5e9; bottom: -160px; right: -120px; animation-delay: -7s; }
+    .orb.c { width: 360px; height: 360px; background: #4f46e5; top: 40%; left: 55%; animation-delay: -13s; }
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
     }
 
-    input, button {
-      padding: 0.65rem 0.75rem;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 0.95rem;
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(40px, 30px) scale(1.08); }
+      66% { transform: translate(-30px, 20px) scale(0.95); }
     }
 
-    input {
-      width: 70%;
-      background: var(--surface-muted);
-      color: var(--text);
-    }
+    /* ---------- Layout ---------- */
+    .shell { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 5rem; }
 
-    input:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-    }
-
-    button {
-      cursor: pointer;
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-      font-weight: 600;
-    }
-
-    button:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
-
-    #status {
-      margin: 0.5rem 0 0.8rem;
-      font-weight: 600;
-    }
-
-    .status.info { color: var(--accent); }
-    .status.success { color: var(--success); }
-    .status.error { color: var(--error); }
-
-    pre {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1rem;
-      overflow: auto;
-      color: #0f172a;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1rem;
-      margin: 0.7rem 0;
-    }
-
-    .topbar {
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 1rem;
-      margin-bottom: 1rem;
+      padding: 0.9rem 1.25rem;
+      margin-bottom: 1.5rem;
+      backdrop-filter: blur(14px);
+      background: rgba(10, 13, 24, 0.55);
+      border-bottom: 1px solid var(--border);
     }
-
-    .topbar a {
-      color: var(--accent);
+    nav .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+    .logo {
+      width: 30px; height: 30px;
+      border-radius: 9px;
+      background: var(--grad);
+      box-shadow: 0 6px 18px -4px rgba(129, 140, 248, 0.7);
+      position: relative;
+      flex: none;
+    }
+    .logo::after {
+      content: '';
+      position: absolute; inset: 7px;
+      border-radius: 5px;
+      background: var(--bg-0);
+      opacity: 0.35;
+    }
+    .nav-links { display: flex; align-items: center; gap: 0.4rem; }
+    .nav-links .hi { color: var(--text-muted); margin-right: 0.4rem; font-size: 0.92rem; }
+    .nav-links a {
+      color: var(--text);
       text-decoration: none;
       font-weight: 600;
-      margin-left: 0.75rem;
-    }
-
-    #outreach-groups {
-      margin-top: 1rem;
-    }
-
-    .persona-block {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1rem;
-      margin: 0.8rem 0;
-    }
-
-    .persona-block h3 {
-      margin: 0 0 0.7rem;
-      color: #0f1d35;
-    }
-
-    .outreach-item {
-      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      padding: 0.5rem 0.85rem;
       border-radius: 10px;
-      padding: 0.7rem;
-      margin-bottom: 0.6rem;
-      background: var(--surface-muted);
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
     }
-
-    .outreach-label {
-      display: inline-block;
+    .nav-links a:hover { background: var(--surface-2); border-color: var(--border); }
+    .nav-links a.cta {
+      background: var(--grad);
+      color: #0b0b18;
       font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 0.35rem;
     }
+    .nav-links a.cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-    .outreach-subject {
+    /* ---------- Hero ---------- */
+    .hero { text-align: center; padding: 2.5rem 0 1.5rem; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      margin-bottom: 0.25rem;
-      color: #0f172a;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 1.3rem;
     }
-
-    .readiness-block {
-      margin-top: 0.55rem;
-      padding-top: 0.5rem;
-      border-top: 1px dashed var(--border);
-      font-size: 0.92rem;
+    .pill .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+    .hero h1 {
+      font-family: var(--display);
+      font-size: clamp(2.1rem, 5.5vw, 3.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      margin: 0 0 1rem;
+      font-weight: 700;
+    }
+    .hero h1 .grad {
+      background: var(--grad);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmer 6s linear infinite;
+    }
+    @keyframes shimmer {
+      to { background-position: 200% center; }
+    }
+    .hero p.sub {
+      max-width: 620px;
+      margin: 0 auto 2rem;
+      font-size: 1.05rem;
       color: var(--text-muted);
     }
 
-    .trend-badge {
-      display: inline-block;
+    /* ---------- Command bar (ingest) ---------- */
+    #ingest-form {
+      display: flex;
+      gap: 0.6rem;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 0.55rem;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+    #ingest-form:focus-within { border-color: rgba(129, 140, 248, 0.6); box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15), var(--shadow); }
+    #url {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1rem;
+      padding: 0.7rem 0.9rem;
+      font-family: var(--font);
+    }
+    #url::placeholder { color: #5b6885; }
+    #url:focus { outline: none; }
+
+    button {
+      cursor: pointer;
+      font-family: var(--font);
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #0b0b18;
+      background: var(--grad);
+      border: none;
+      border-radius: 12px;
+      padding: 0.75rem 1.4rem;
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 8px 24px -8px rgba(129, 140, 248, 0.6);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.07); }
+    button:active { transform: translateY(0); }
+    button:disabled { opacity: 0.7; cursor: default; transform: none; }
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2px solid rgba(11, 11, 24, 0.35);
+      border-top-color: #0b0b18;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    button.loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #status {
+      text-align: center;
+      margin: 1.1rem auto 0;
+      font-weight: 600;
+      font-size: 0.92rem;
+      min-height: 1.2rem;
+      transition: color 0.2s ease;
+    }
+    .status.info { color: var(--accent-3); }
+    .status.success { color: var(--success); }
+    .status.error { color: var(--error); }
+
+    /* ---------- Sections ---------- */
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      margin: 2.6rem 0 1rem;
+    }
+    .section-head h2 {
+      font-family: var(--display);
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .section-head .line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      backdrop-filter: blur(10px);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .card:hover { border-color: var(--border-strong); }
+
+    /* ---------- Live readiness ---------- */
+    #live-readiness { display: block; }
+    .readiness-live {
+      display: flex;
+      align-items: center;
+      gap: 1.6rem;
+      flex-wrap: wrap;
+    }
+    .ring {
+      --ring: 0;
+      --ring-color: var(--accent);
+      width: 132px; height: 132px;
+      border-radius: 50%;
+      flex: none;
+      background: conic-gradient(var(--ring-color) calc(var(--ring) * 3.6deg), rgba(255, 255, 255, 0.07) 0);
+      transition: --ring 1.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .ring::before {
+      content: '';
+      position: absolute;
+      inset: 11px;
+      border-radius: 50%;
+      background: rgba(12, 16, 30, 0.92);
+      border: 1px solid var(--border);
+    }
+    .ring-inner { position: relative; text-align: center; line-height: 1.1; }
+    .ring-inner b { font-family: var(--display); font-size: 2rem; display: block; }
+    .ring-inner span { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .readiness-meta { flex: 1; min-width: 200px; }
+    .band {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.32rem 0.75rem;
       border-radius: 999px;
-      padding: 0.1rem 0.5rem;
-      margin-left: 0.35rem;
-      font-size: 0.78rem;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 0.7rem;
+    }
+    .band .bdot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .band-hot { color: #fb7185; background: rgba(251, 113, 133, 0.1); }
+    .band-warm { color: #fbbf24; background: rgba(251, 191, 36, 0.1); }
+    .band-nurture { color: #22d3ee; background: rgba(34, 211, 238, 0.1); }
+    .band-park { color: #94a3b8; background: rgba(148, 163, 184, 0.1); }
+    .delta-row { color: var(--text-muted); font-size: 0.92rem; margin-top: 0.35rem; display: flex; align-items: center; gap: 0.4rem; }
+    .delta-row .k { color: var(--text); font-weight: 600; min-width: 62px; display: inline-block; }
+
+    /* ---------- Trend badges ---------- */
+    .trend-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border-radius: 999px;
+      padding: 0.12rem 0.55rem;
+      font-size: 0.74rem;
       font-weight: 700;
       border: 1px solid var(--border);
-      background: var(--surface-muted);
-      color: var(--text);
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+    .trend-up { color: var(--success); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
+    .trend-down { color: var(--error); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.1); }
+    .trend-flat { color: #94a3b8; }
+    .trend-unknown { color: #64748b; }
+
+    /* ---------- Outreach ---------- */
+    #outreach-groups { display: grid; gap: 1rem; }
+    .persona-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+      backdrop-filter: blur(10px);
+      animation: rise 0.5s ease both;
+    }
+    .persona-block h3 {
+      margin: 0 0 0.9rem;
+      font-family: var(--display);
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .persona-block h3::before {
+      content: '';
+      width: 9px; height: 20px; border-radius: 4px;
+      background: var(--grad);
+    }
+    .outreach-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem;
+      margin-bottom: 0.65rem;
+      background: rgba(255, 255, 255, 0.025);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .outreach-item:last-child { margin-bottom: 0; }
+    .outreach-item:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.045); }
+    .outreach-label {
+      display: inline-block;
+      font-weight: 700;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #c4b5fd;
+      margin-bottom: 0.4rem;
+    }
+    .outreach-subject { font-weight: 600; margin-bottom: 0.3rem; color: var(--text); }
+    .outreach-item > div:last-child { color: var(--text-muted); font-size: 0.94rem; }
+
+    /* ---------- Companies grid ---------- */
+    .companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .company-card { position: relative; overflow: hidden; }
+    .company-card .cname { font-weight: 700; font-size: 1.02rem; font-family: var(--display); }
+    .company-card .curl { color: var(--accent-3); font-size: 0.86rem; text-decoration: none; word-break: break-all; }
+    .company-card .curl:hover { text-decoration: underline; }
+    .stat-chip {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      font-size: 0.78rem; font-weight: 600;
+      padding: 0.25rem 0.6rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text-muted); margin-top: 0.6rem;
+    }
+    .readiness-block {
+      margin-top: 0.85rem; padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.9rem; color: var(--text-muted);
+    }
+    .readiness-block strong { color: var(--text); }
+    .rbar { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 0.55rem 0 0.7rem; }
+    .rbar > i { display: block; height: 100%; border-radius: 999px; background: var(--grad); animation: grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    @keyframes grow { from { transform: scaleX(0); transform-origin: left; } }
+
+    .empty {
+      text-align: center; color: var(--text-muted);
+      padding: 2.5rem; border: 1px dashed var(--border);
+      border-radius: var(--radius); background: var(--surface);
     }
 
-    .trend-up {
-      color: var(--success);
-      border-color: #99f6e4;
-      background: #ecfeff;
+    /* ---------- Footer ---------- */
+    footer.site {
+      margin-top: 3.5rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    footer.site .copy { display: flex; align-items: center; gap: 0.5rem; }
+    footer.site .copy .logo-sm {
+      width: 18px; height: 18px; border-radius: 6px; background: var(--grad);
+      box-shadow: 0 4px 12px -3px rgba(129, 140, 248, 0.6); flex: none;
+    }
+    footer.site .copy b { color: var(--text); font-weight: 600; }
+    footer.site a.contact {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      color: var(--text); text-decoration: none; font-weight: 600;
+      padding: 0.5rem 1rem; border-radius: 999px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      transition: all 0.2s ease;
+    }
+    footer.site a.contact:hover {
+      border-color: rgba(129, 140, 248, 0.6);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+    footer.site a.contact::after { content: '↗'; font-size: 0.9em; opacity: 0.7; }
+
+    /* ---------- Raw response ---------- */
+    details.raw { margin-top: 1rem; }
+    details.raw summary {
+      cursor: pointer; color: var(--text-muted); font-size: 0.85rem;
+      font-weight: 600; list-style: none; user-select: none;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+    }
+    details.raw summary::before { content: '▸'; transition: transform 0.2s ease; }
+    details.raw[open] summary::before { transform: rotate(90deg); }
+    pre#result {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      overflow: auto;
+      color: #a5b4d4;
+      font-size: 0.82rem;
+      margin-top: 0.6rem;
+      max-height: 340px;
+    }
+    pre#result:empty { display: none; }
+
+    /* ---------- Reveal on load ---------- */
+    .reveal { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .reveal.d1 { animation-delay: 0.06s; }
+    .reveal.d2 { animation-delay: 0.14s; }
+    .reveal.d3 { animation-delay: 0.22s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 560px) {
+      #ingest-form { flex-direction: column; }
+      button { justify-content: center; }
+      nav .brand span { display: none; }
     }
 
-    .trend-down {
-      color: var(--error);
-      border-color: #fecaca;
-      background: #fef2f2;
-    }
-
-    .trend-flat {
-      color: #475569;
-      border-color: #cbd5e1;
-      background: #f8fafc;
-    }
-
-    .trend-unknown {
-      color: #64748b;
-      border-color: #cbd5e1;
-      background: #f8fafc;
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto; }
     }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <h1>DealScope AI</h1>
-    <div>
+  <div class="bg">
+    <div class="orb a"></div>
+    <div class="orb b"></div>
+    <div class="orb c"></div>
+  </div>
+  <div class="bg-grid"></div>
+
+  <nav>
+    <div class="brand"><span class="logo"></span><span>DealScope&nbsp;AI</span></div>
+    <div class="nav-links">
       {% if request.user.is_authenticated %}
-        <span>Hi, {{ request.user.username }}</span>
+        <span class="hi">Hi, {{ request.user.username }}</span>
         <a href="/account/settings/">Settings</a>
         <a href="/accounts/logout/">Logout</a>
       {% else %}
         <a href="/accounts/login/">Login</a>
-        <a href="/signup/">Create account</a>
+        <a href="/signup/" class="cta">Create account</a>
       {% endif %}
     </div>
-  </div>
+  </nav>
 
-  <p>Submit a company URL to run scrape + AI intelligence + outreach generation.</p>
+  <div class="shell">
+    <header class="hero">
+      <div class="pill reveal"><span class="dot"></span> AI DEAL INTELLIGENCE &amp; COMPETITOR TRACKING</div>
+      <h1 class="reveal d1">Turn any company URL into<br><span class="grad">actionable revenue signals</span></h1>
+      <p class="sub reveal d2">Scrape, analyze, and score buyer readiness in seconds — then get persona-perfect outreach ready to send.</p>
 
-  {% if request.user.is_authenticated %}
-    <form id="ingest-form">
-      <input id="url" type="url" placeholder="https://company.com" required>
-      <button type="submit">Analyze</button>
-    </form>
-  {% else %}
-    <div class="card">Please login or create an account to start analyses.</div>
-  {% endif %}
+      {% if request.user.is_authenticated %}
+        <form id="ingest-form" class="reveal d3">
+          <input id="url" type="url" placeholder="https://company.com" required>
+          <button type="submit"><span class="spinner"></span><span class="btn-label">Analyze</span></button>
+        </form>
+      {% else %}
+        <div class="card reveal d3" style="max-width: 640px; margin: 0 auto;">Please <a href="/accounts/login/" style="color: var(--accent-3);">login</a> or <a href="/signup/" style="color: var(--accent-3);">create an account</a> to start analyses.</div>
+      {% endif %}
+      <p id="status"></p>
+    </header>
 
-  <p id="status"></p>
-  <pre id="result"></pre>
+    {% if request.user.is_authenticated %}
+    <div class="section-head"><h2>Live Readiness</h2><span class="line"></span></div>
+    <div id="live-readiness" class="card">No readiness data yet.</div>
 
-  <h2>Live Readiness</h2>
-  <div id="live-readiness" class="card">No readiness data yet.</div>
+    <div class="section-head"><h2>Persona Outreach</h2><span class="line"></span></div>
+    <div id="outreach-groups" class="card">No outreach generated yet.</div>
 
-  <h2>Persona Outreach</h2>
-  <div id="outreach-groups" class="card">No outreach generated yet.</div>
+    <details class="raw">
+      <summary>Raw API response</summary>
+      <pre id="result"></pre>
+    </details>
+    {% endif %}
 
-  <h2>Recent Companies</h2>
-  {% for company in companies %}
-    <div class="card">
-      <strong>{{ company.name }}</strong><br>
-      {{ company.url }}<br>
-      Status: {{ company.status }}
-      {% if company.readiness_score %}
-        <div class="readiness-block">
-          Readiness: <strong>{{ company.readiness_score.score }}/100</strong>
-          ({{ company.readiness_score.readiness_band }})<br>
-          Daily:
-          {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
-            {{ company.readiness_score.daily_delta }}
+    <div class="section-head"><h2>Recent Companies</h2><span class="line"></span></div>
+    <div class="companies">
+      {% for company in companies %}
+        <div class="card company-card reveal">
+          <div class="cname">{{ company.name }}</div>
+          <a class="curl" href="{{ company.url }}" target="_blank" rel="noopener">{{ company.url }}</a>
+          <div><span class="stat-chip">{{ company.status }}</span></div>
+          {% if company.readiness_score %}
+            <div class="readiness-block">
+              Readiness: <strong>{{ company.readiness_score.score }}/100</strong>
+              ({{ company.readiness_score.readiness_band }})
+              <div class="rbar"><i style="width: {{ company.readiness_score.score }}%;"></i></div>
+              <div>
+                Daily:
+                {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
+                  {{ company.readiness_score.daily_delta }}
+                {% else %}
+                  N/A
+                {% endif %}
+                {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
+                  {% if company.readiness_score.daily_delta > 0 %}
+                    <span class="trend-badge trend-up">up</span>
+                  {% elif company.readiness_score.daily_delta < 0 %}
+                    <span class="trend-badge trend-down">down</span>
+                  {% else %}
+                    <span class="trend-badge trend-flat">flat</span>
+                  {% endif %}
+                {% else %}
+                  <span class="trend-badge trend-unknown">unknown</span>
+                {% endif %}
+                &nbsp;·&nbsp; Weekly:
+                {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
+                  {{ company.readiness_score.weekly_delta }}
+                {% else %}
+                  N/A
+                {% endif %}
+                {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
+                  {% if company.readiness_score.weekly_delta > 0 %}
+                    <span class="trend-badge trend-up">up</span>
+                  {% elif company.readiness_score.weekly_delta < 0 %}
+                    <span class="trend-badge trend-down">down</span>
+                  {% else %}
+                    <span class="trend-badge trend-flat">flat</span>
+                  {% endif %}
+                {% else %}
+                  <span class="trend-badge trend-unknown">unknown</span>
+                {% endif %}
+              </div>
+            </div>
           {% else %}
-            N/A
-          {% endif %}
-          {% if company.readiness_score.daily_delta or company.readiness_score.daily_delta == 0 %}
-            {% if company.readiness_score.daily_delta > 0 %}
-              <span class="trend-badge trend-up">up</span>
-            {% elif company.readiness_score.daily_delta < 0 %}
-              <span class="trend-badge trend-down">down</span>
-            {% else %}
-              <span class="trend-badge trend-flat">flat</span>
-            {% endif %}
-          {% else %}
-            <span class="trend-badge trend-unknown">unknown</span>
-          {% endif %}
-          <br>
-          Weekly:
-          {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
-            {{ company.readiness_score.weekly_delta }}
-          {% else %}
-            N/A
-          {% endif %}
-          {% if company.readiness_score.weekly_delta or company.readiness_score.weekly_delta == 0 %}
-            {% if company.readiness_score.weekly_delta > 0 %}
-              <span class="trend-badge trend-up">up</span>
-            {% elif company.readiness_score.weekly_delta < 0 %}
-              <span class="trend-badge trend-down">down</span>
-            {% else %}
-              <span class="trend-badge trend-flat">flat</span>
-            {% endif %}
-          {% else %}
-            <span class="trend-badge trend-unknown">unknown</span>
+            <div class="readiness-block">Readiness: Not calculated yet.</div>
           {% endif %}
         </div>
-      {% else %}
-        <div class="readiness-block">Readiness: Not calculated yet.</div>
-      {% endif %}
+      {% empty %}
+        <div class="empty">No companies yet. Drop a URL above to run your first analysis.</div>
+      {% endfor %}
     </div>
-  {% empty %}
-    <p>No companies yet.</p>
-  {% endfor %}
+
+    <footer class="site">
+      <div class="copy"><span class="logo-sm"></span> © 2026 <b>Chabira</b>. All rights reserved.</div>
+      <a class="contact" href="https://abdou-chabira.github.io/MyPortfolio/" target="_blank" rel="noopener">Contact us</a>
+    </footer>
+  </div>
 
   <script>
     function getCookie(name) {
@@ -304,6 +649,15 @@
     const resultEl = document.getElementById('result');
     const liveReadinessEl = document.getElementById('live-readiness');
     const outreachGroupsEl = document.getElementById('outreach-groups');
+    const submitBtn = form ? form.querySelector('button') : null;
+    const btnLabel = form ? form.querySelector('.btn-label') : null;
+
+    function setLoading(isLoading) {
+      if (!submitBtn) return;
+      submitBtn.classList.toggle('loading', isLoading);
+      submitBtn.disabled = isLoading;
+      if (btnLabel) btnLabel.textContent = isLoading ? 'Analyzing' : 'Analyze';
+    }
 
     function toPersonaLabel(persona) {
       if (persona === 'ceo') return 'CEO';
@@ -326,12 +680,7 @@
         return;
       }
 
-      const grouped = {
-        ceo: [],
-        vp_sales: [],
-        revops: [],
-      };
-
+      const grouped = { ceo: [], vp_sales: [], revops: [] };
       messages.forEach((message) => {
         const persona = message.persona_type || 'vp_sales';
         if (!grouped[persona]) grouped[persona] = [];
@@ -341,7 +690,7 @@
       const personaOrder = ['ceo', 'vp_sales', 'revops'];
       const html = personaOrder
         .filter((persona) => grouped[persona] && grouped[persona].length)
-        .map((persona) => {
+        .map((persona, idx) => {
           const sorted = grouped[persona].sort((a, b) => a.message_type.localeCompare(b.message_type));
           const items = sorted
             .map((msg) => {
@@ -357,7 +706,7 @@
             .join('');
 
           return `
-            <div class="persona-block">
+            <div class="persona-block" style="animation-delay:${idx * 0.08}s">
               <h3>${toPersonaLabel(persona)}</h3>
               ${items}
             </div>
@@ -378,7 +727,26 @@
 
     function trendBadgeFromDelta(delta) {
       const trendLabel = trendLabelFromDelta(delta);
-      return `<span class="trend-badge trend-${trendLabel}">${trendLabel}</span>`;
+      const arrow = trendLabel === 'up' ? '▲' : trendLabel === 'down' ? '▼' : trendLabel === 'flat' ? '■' : '·';
+      return `<span class="trend-badge trend-${trendLabel}">${arrow} ${trendLabel}</span>`;
+    }
+
+    function bandClass(band) {
+      const b = (band || 'park').toLowerCase();
+      return ['hot', 'warm', 'nurture', 'park'].includes(b) ? b : 'park';
+    }
+    const bandColors = { hot: '#fb7185', warm: '#fbbf24', nurture: '#22d3ee', park: '#94a3b8' };
+
+    function animateCount(el, to) {
+      const start = performance.now();
+      const dur = 1100;
+      function step(now) {
+        const t = Math.min((now - start) / dur, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(to * eased);
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
     }
 
     function renderLiveReadiness(readinessScore) {
@@ -388,70 +756,91 @@
         return;
       }
 
+      const score = Number(readinessScore.score) || 0;
+      const band = bandClass(readinessScore.readiness_band);
       const dailyDeltaText = readinessScore.daily_delta ?? 'N/A';
       const weeklyDeltaText = readinessScore.weekly_delta ?? 'N/A';
 
       liveReadinessEl.className = 'card';
       liveReadinessEl.innerHTML = `
-        <div>
-          <strong>${readinessScore.score}/100</strong> (${readinessScore.readiness_band || 'park'})
-        </div>
-        <div style="margin-top: 0.4rem; color: var(--text-muted);">
-          Daily: ${dailyDeltaText} ${trendBadgeFromDelta(readinessScore.daily_delta)}
-        </div>
-        <div style="margin-top: 0.2rem; color: var(--text-muted);">
-          Weekly: ${weeklyDeltaText} ${trendBadgeFromDelta(readinessScore.weekly_delta)}
+        <div class="readiness-live">
+          <div class="ring" style="--ring-color:${bandColors[band]}">
+            <div class="ring-inner"><b data-count>0</b><span>/ 100</span></div>
+          </div>
+          <div class="readiness-meta">
+            <span class="band band-${band}"><span class="bdot"></span>${(readinessScore.readiness_band || 'park')}</span>
+            <div class="delta-row"><span class="k">Daily</span> ${dailyDeltaText} ${trendBadgeFromDelta(readinessScore.daily_delta)}</div>
+            <div class="delta-row"><span class="k">Weekly</span> ${weeklyDeltaText} ${trendBadgeFromDelta(readinessScore.weekly_delta)}</div>
+          </div>
         </div>
       `;
+
+      const ring = liveReadinessEl.querySelector('.ring');
+      const countEl = liveReadinessEl.querySelector('[data-count]');
+      requestAnimationFrame(() => {
+        ring.style.setProperty('--ring', score);
+        animateCount(countEl, score);
+      });
     }
 
     if (form) {
       form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      statusEl.textContent = 'Submitting...';
-      statusEl.className = 'status info';
-      resultEl.textContent = '';
-      renderLiveReadiness(null);
-      renderPersonaOutreach([]);
-
-      const res = await fetch('/api/companies/ingest/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': getCookie('csrftoken'),
-        },
-        body: JSON.stringify({ url: urlInput.value.trim() }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        statusEl.textContent = 'Request failed';
-        statusEl.className = 'status error';
-        resultEl.textContent = JSON.stringify(data, null, 2);
+        e.preventDefault();
+        setLoading(true);
+        statusEl.textContent = 'Submitting…';
+        statusEl.className = 'status info';
+        resultEl.textContent = '';
         renderLiveReadiness(null);
-        return;
-      }
+        renderPersonaOutreach([]);
 
-      statusEl.textContent = 'Pipeline started. Fetching company data...';
-      statusEl.className = 'status info';
-      const companyId = data.company_id;
-
-      let attempts = 0;
-      const poll = setInterval(async () => {
-        attempts += 1;
-        const companyRes = await fetch(`/api/companies/${companyId}/`);
-        const companyData = await companyRes.json();
-        resultEl.textContent = JSON.stringify(companyData, null, 2);
-        renderLiveReadiness(companyData.readiness_score || null);
-        renderPersonaOutreach(companyData.outreach_messages || []);
-
-        if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {
-          clearInterval(poll);
-          statusEl.textContent = `Done with status: ${companyData.status}`;
-          statusEl.className = companyData.status === 'completed' ? 'status success' : 'status error';
+        let res;
+        try {
+          res = await fetch('/api/companies/ingest/', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({ url: urlInput.value.trim() }),
+          });
+        } catch (err) {
+          statusEl.textContent = 'Network error';
+          statusEl.className = 'status error';
+          setLoading(false);
+          return;
         }
-      }, 3000);
-    });
+
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = 'Request failed';
+          statusEl.className = 'status error';
+          resultEl.textContent = JSON.stringify(data, null, 2);
+          renderLiveReadiness(null);
+          setLoading(false);
+          return;
+        }
+
+        statusEl.textContent = 'Pipeline started · fetching company data…';
+        statusEl.className = 'status info';
+        const companyId = data.company_id;
+
+        let attempts = 0;
+        const poll = setInterval(async () => {
+          attempts += 1;
+          const companyRes = await fetch(`/api/companies/${companyId}/`);
+          const companyData = await companyRes.json();
+          resultEl.textContent = JSON.stringify(companyData, null, 2);
+          renderLiveReadiness(companyData.readiness_score || null);
+          renderPersonaOutreach(companyData.outreach_messages || []);
+
+          if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {
+            clearInterval(poll);
+            setLoading(false);
+            statusEl.textContent = `Done · status: ${companyData.status}`;
+            statusEl.className = companyData.status === 'completed' ? 'status success' : 'status error';
+          }
+        }, 3000);
+      });
     }
   </script>
 </body>
