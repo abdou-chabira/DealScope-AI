@@ -3,7 +3,9 @@ from urllib.parse import urlparse
 
 from django.db import transaction
 
-from apps.analysis.services import replace_company_competitors
+import logging
+
+from apps.analysis.services import replace_company_competitors, track_company_competitors
 from apps.common.services.ai import (
     detect_competitors,
     generate_company_summary,
@@ -13,8 +15,11 @@ from apps.common.services.ai import (
 from apps.common.services.scraper import scrape_company_profile
 from apps.insights.services import upsert_buyer_readiness_score, upsert_company_insight
 from apps.outreach.services import replace_outreach_messages
+from apps.signals.services import collect_signals_for_company
 
 from .models import Company
+
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -88,6 +93,13 @@ def run_company_intelligence_pipeline(company: Company) -> Company:
         allow_openai=openai_enabled,
     )
 
+    # Collect fresh buyer-intent signals before scoring so they feed readiness.
+    # Network-bound and best-effort: a failure here must not fail the pipeline.
+    try:
+        collect_signals_for_company(company)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Signal collection failed for company %s: %s", company.id, exc)
+
     with transaction.atomic():
         insight = upsert_company_insight(company, summary_data, sales_data)
         replace_company_competitors(company, competitor_data)
@@ -101,5 +113,11 @@ def run_company_intelligence_pipeline(company: Company) -> Company:
         )
         replace_outreach_messages(company, outreach_messages)
         upsert_buyer_readiness_score(company, insight)
+
+    # Capture a first competitor snapshot baseline (best-effort, network-bound).
+    try:
+        track_company_competitors(company)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Competitor tracking failed for company %s: %s", company.id, exc)
 
     return company

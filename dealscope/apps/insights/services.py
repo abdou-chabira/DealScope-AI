@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.companies.models import Company
+from apps.signals.services import summarize_recent_signals
 
 from .models import BuyerReadinessDailyScore, BuyerReadinessScore, CompanyInsight
 
@@ -65,13 +66,19 @@ def upsert_buyer_readiness_score(company: Company, insight: CompanyInsight | Non
 
     fit_score = _clamp_score((35 if has_industry else 0) + (30 if has_description else 0) + min(len(tech_stack), 7) * 5)
 
+    # Live buyer-intent signals (hiring, funding, tech adoption, ...) collected
+    # over time boost the intent and change dimensions on top of static profile data.
+    signal_summary = summarize_recent_signals(company)
+
     buying_signals = (insight.buying_signals if insight else []) or []
     budget_tier = (insight.budget_tier if insight else "") or ""
-    intent_score = _clamp_score(min(len(buying_signals), 6) * 14 + (16 if budget_tier else 0))
+    base_intent = min(len(buying_signals), 6) * 14 + (16 if budget_tier else 0)
+    intent_score = _clamp_score(base_intent + signal_summary["intent_boost"])
 
     strengths = (insight.strengths if insight else []) or []
     likely_objections = (insight.likely_objections if insight else []) or []
-    change_score = _clamp_score(min(len(strengths), 5) * 12 + min(len(likely_objections), 4) * 10)
+    base_change = min(len(strengths), 5) * 12 + min(len(likely_objections), 4) * 10
+    change_score = _clamp_score(base_change + signal_summary["change_boost"])
 
     pain_points = (insight.pain_points if insight else []) or []
     pain_score = _clamp_score(min(len(pain_points), 6) * 15)
@@ -107,6 +114,7 @@ def upsert_buyer_readiness_score(company: Company, insight: CompanyInsight | Non
         "pain": {
             "pain_points_count": len(pain_points),
         },
+        "signals": signal_summary,
         "weights": {
             "fit": 0.25,
             "intent": 0.30,

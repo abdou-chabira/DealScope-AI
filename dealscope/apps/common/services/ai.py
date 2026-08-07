@@ -123,6 +123,46 @@ def generate_sales_insights(
     return _json_completion(prompt, fallback, api_key, allow_openai=allow_openai)
 
 
+def extract_intent_signals(
+    name: str,
+    page_text: str,
+    careers_text: str = "",
+    api_key: str | None = None,
+    allow_openai: bool = True,
+) -> list[dict[str, Any]]:
+    """Extract concrete, recent buyer-intent signals from scraped page text."""
+    fallback: dict[str, Any] = {"signals": []}
+    prompt = (
+        "Return JSON only as {\"signals\":[{\"kind\":\"hiring|funding|leadership|product_launch|expansion|other\","
+        "\"title\":\"\",\"description\":\"\",\"weight\":1}]}. "
+        "Extract concrete, recent buyer-intent signals for this company that are clearly supported by the text "
+        "(e.g. active hiring, funding raised, new leadership, product launch, market expansion). "
+        "weight is an integer 1-10 for how strong the buying signal is. Do not invent signals. Return an empty list if none. "
+        f"Company: {name}. Homepage text: {page_text[:2500]}. Careers text: {careers_text[:1200]}"
+    )
+    data = _json_completion(prompt, fallback, api_key, allow_openai=allow_openai)
+    signals = data.get("signals", []) or []
+    return signals[:10]
+
+
+def summarize_competitor_change(
+    name: str,
+    before_text: str,
+    after_text: str,
+    api_key: str | None = None,
+    allow_openai: bool = True,
+) -> str:
+    """Summarize what changed on a competitor's site in one concise sentence."""
+    fallback = {"summary": "Website content changed since the last snapshot."}
+    prompt = (
+        "Return JSON only with key summary: one concise sentence describing the most important change "
+        "on this competitor's website (positioning, pricing, product, or messaging). "
+        f"Competitor: {name}. Before: {before_text[:1200]}. After: {after_text[:1200]}"
+    )
+    data = _json_completion(prompt, fallback, api_key, allow_openai=allow_openai)
+    return (data.get("summary") or fallback["summary"]).strip()
+
+
 def generate_outreach_messages(
     name: str,
     summary: str,
