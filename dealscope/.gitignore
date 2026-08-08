@@ -2,9 +2,14 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 .env
+.env.production
 .venv/
 staticfiles/
 .pytest_cache/
+
+# TLS certificates / keys
+nginx/certs/*.pem
+nginx/certs/*.key
 
 # Celery Beat local schedule database files
 celerybeat-schedule

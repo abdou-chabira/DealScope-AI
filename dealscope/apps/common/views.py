@@ -1,11 +1,25 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.db import connection
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 
 from apps.companies.models import Company
 
 from .forms import OpenAIKeyForm, SignUpForm
 from .models import UserProfile
+
+
+@never_cache
+def healthz(request):
+    """Lightweight liveness/readiness probe for the load balancer and monitors."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception as exc:  # pragma: no cover - defensive
+        return JsonResponse({"status": "error", "database": str(exc)}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 def home(request):
