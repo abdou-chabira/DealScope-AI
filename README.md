@@ -1,8 +1,24 @@
-# DealScope AI - MVP
+# DealScope AI
 
-AI Deal Intelligence & Competitor Tracker for Sales Teams.
+[![tests](https://github.com/abdou-chabira/DealScope-AI/actions/workflows/tests.yml/badge.svg)](https://github.com/abdou-chabira/DealScope-AI/actions/workflows/tests.yml)
 
-## Features Implemented (MVP)
+Paste a company URL and get a sales brief: what the company does, who it competes with, how ready it is to buy, and outreach drafts for the CEO, VP Sales and RevOps.
+
+Built with Django, Django REST Framework, Celery, Redis and PostgreSQL. AI runs through OpenAI, with a free OpenAI-compatible provider as fallback.
+
+![Dashboard with three demo companies and their readiness scores](dealscope/docs/dashboard.png)
+
+## How it works
+
+1. `POST /api/companies/ingest/` stores the URL and queues a Celery task, so the request returns at once.
+2. The worker scrapes the site and asks the AI for a summary, sales insights and competitors.
+3. Signal collectors look for hiring, new technology and funding news. One failing collector never stops the others.
+4. The readiness score combines fit (25%), intent (30%), change (30%) and pain (15%), and stores the factors behind it.
+5. Celery Beat repeats signals, competitor snapshots and scores every night, which gives the daily and weekly trends.
+
+Without an AI key the pipeline still runs and uses safe default texts.
+
+## Features
 
 - Account creation and login
 - Per-account OpenAI API key settings
@@ -56,8 +72,6 @@ dealscope/
 ```
 
 ## Architecture Diagram
-
-![DealScope Architecture](docs/diagram.png)
 
 ```mermaid
 flowchart LR
@@ -119,24 +133,39 @@ flowchart LR
 	PROFILE -.per-user key.-> AI
 ```
 
-## Local Run (Docker)
+## Run locally
 
-1. `cp .env.example .env`
-2. `docker compose up --build`
-3. Open http://localhost:7090 (Compose maps host `7090` → container `8000`)
-4. Create account at `/signup/`
-5. Optional: Save your OpenAI key at `/account/settings/`
+You need Python 3.12+ and Redis. The development settings use SQLite, so no database setup is needed.
 
-## Local Run (without Docker)
+```bash
+cd dealscope
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements/dev.txt
 
-1. Create venv and activate
-2. `pip install -r requirements/dev.txt`
-3. `cp .env.example .env`
-4. `set DJANGO_SETTINGS_MODULE=config.settings.dev`
-5. `python manage.py migrate`
-6. `python manage.py runserver`
-7. In another terminal: `celery -A config worker -l info`
-8. In another terminal: `celery -A config beat -l info`
+export DJANGO_SETTINGS_MODULE=config.settings.dev
+export CELERY_BROKER_URL=redis://localhost:6379/0
+export CELERY_RESULT_BACKEND=redis://localhost:6379/1
+
+python manage.py migrate
+python manage.py runserver
+```
+
+In a second terminal with the same environment, start the worker: `celery -A config worker -l info`.
+For the nightly jobs, also run `celery -A config beat -l info`.
+
+Then open http://localhost:8000/signup/. You can add your own OpenAI key at `/account/settings/`.
+
+## Run with Docker
+
+`docker-compose.yml` starts the web app, worker, scheduler and Redis. It has no database service: copy `.env.example` to `.env` inside `dealscope/`, point `DB_*` (or `DATABASE_URL`) to a PostgreSQL server and set `DJANGO_SETTINGS_MODULE=config.settings.prod`. See [DEPLOY-AWS.md](dealscope/DEPLOY-AWS.md) for a full deployment.
+
+## Tests
+
+```bash
+cd dealscope && pytest
+```
+
+The tests cover scoring, signal collection, competitor change detection, scraping helpers and API access rules. They never touch the network.
 
 ## Key API Endpoints
 
