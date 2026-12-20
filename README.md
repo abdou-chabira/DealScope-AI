@@ -38,6 +38,67 @@ Without an AI key the pipeline still runs and uses safe default texts.
 - Background processing via Celery + Redis
 - Plain HTML dashboard
 
+## Built with an AI Agent Team
+
+DealScope is developed with a team of specialised [Claude Code](https://claude.com/claude-code)
+sub-agents. Each one has a single responsibility, gets only the tools it needs, and hands work
+off through written specs instead of chat. A workflow skill coordinates them.
+
+```mermaid
+flowchart LR
+    REQ[/build-feature idea/] --> ARCH[architect<br/>design.md + API contract]
+    ARCH --> HUMAN{Human<br/>approval}
+    HUMAN --> BE[backend-engineer]
+    HUMAN --> UX[ux-designer<br/>ux.md]
+    UX --> FE[frontend-engineer]
+    BE --> FE
+    FE --> QA[test-engineer<br/>pytest + test-report.md]
+    FE --> SEC[security-reviewer<br/>security-review.md]
+    QA -- defects --> FIX[fix loop ≤ 2 rounds]
+    SEC -- High/Critical --> FIX
+    FIX --> BE & FE
+```
+
+| Agent | Model | Tools | Responsibility |
+| --- | --- | --- | --- |
+| `architect` | Opus | read + write specs | System design, data model, API contract, test plan |
+| `backend-engineer` | Sonnet | read, edit, shell | Django/DRF/Celery code that follows the contract |
+| `ux-designer` | Sonnet | read + write specs | Flows, every UI state, microcopy, accessibility |
+| `frontend-engineer` | Sonnet | read, edit, shell | Templates and vanilla JS, safe by default (XSS/CSRF) |
+| `test-engineer` | Sonnet | read, edit, shell | pytest suite: tenant isolation first, no network |
+| `security-reviewer` | Opus | read-only + report | Verified, severity-ranked findings (SSRF, LLM injection, authz) |
+
+How the setup applies agentic best practices:
+
+- **Contract-first handoffs**: `design.md` is the single source of truth. Agents report a
+  disagreement with it; they don't silently diverge. Each feature leaves an audit trail in
+  [`dealscope/docs/specs/`](dealscope/docs/specs/).
+- **Least privilege**: designers and the security reviewer can't change app code. Hooks block
+  every agent from touching secrets and production config.
+- **Models matched to the work**: Opus does reasoning-heavy design and security review; Sonnet
+  does implementation.
+- **Parallel where independent**: backend and UX run at the same time, then tests and security
+  review run at the same time.
+- **Human in the loop** at the design gate. The fix loop is capped at 2 rounds and then escalates.
+- **Shared knowledge as skills**: project conventions (`django-conventions`, `ui-conventions`,
+  `security-checklist`) are loaded into the agents that need them, so instructions aren't
+  copied across agent files.
+- **Fast feedback**: a post-edit hook catches Python syntax errors as soon as a file is written.
+- **Evidence over claims**: agents must paste real `pytest` output, and security findings must
+  show the code path from input to impact.
+
+```
+.claude/
+├── agents/        architect, backend-engineer, ux-designer, frontend-engineer, test-engineer, security-reviewer
+├── skills/        build-feature (orchestrator), django-conventions, ui-conventions, security-checklist
+├── hooks/         protect-files.py (PreToolUse), check-python.py (PostToolUse)
+└── settings.json  permissions allow/deny + hook wiring
+CLAUDE.md          project memory: commands, architecture, conventions, workflow
+```
+
+Usage: `/build-feature add CSV export of companies with readiness scores`. Or call one agent
+directly: *"use the security-reviewer agent to audit the scraper"*.
+
 ## Project Structure
 
 ```
@@ -165,7 +226,10 @@ Then open http://localhost:8000/signup/. You can add your own OpenAI key at `/ac
 cd dealscope && pytest
 ```
 
-The tests cover scoring, signal collection, competitor change detection, scraping helpers and API access rules. They never touch the network.
+The tests cover scoring, signal collection, competitor change detection, scraping helpers, the AI fallback chain and API access rules, including tenant isolation on every endpoint. They run on `config.settings.test` (in-memory SQLite and Celery broker) and never touch the network.
+
+- `dealscope/tests/`: end-to-end behaviour tests.
+- `dealscope/apps/<app>/tests/`: per-app unit and API tests. Known defects are kept as `xfail(strict=True)` tests until they are fixed.
 
 ## Key API Endpoints
 
