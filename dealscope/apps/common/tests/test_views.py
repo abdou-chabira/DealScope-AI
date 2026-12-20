@@ -1,4 +1,5 @@
 """Server-rendered views: health check, dashboard, signup, account settings, key secrecy."""
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -29,7 +30,7 @@ def test_home_lists_only_own_companies(client, user, company, foreign_company):
 def test_new_users_get_a_profile_automatically(user):
     profile = UserProfile.objects.get(user=user)
     assert profile.openai_integration_enabled is True
-    assert profile.openai_api_key == ""
+    assert profile.openai_api_key_encrypted == "" and profile.get_openai_api_key() == ""
 
 
 def test_signup_creates_user_and_logs_in(client):
@@ -65,18 +66,25 @@ def test_account_settings_requires_login(client):
 
 def test_account_settings_saves_key_and_toggle(client, user):
     client.force_login(user)
-    response = client.post(reverse("account-settings"), {"openai_api_key": "sk-new"})  # checkbox omitted => False
+    response = client.post(
+        reverse("account-settings"), {"openai_api_key": "sk-new-0123456789abcdef"}
+    )  # checkbox omitted => False
 
     assert response.status_code == 302
     user.profile.refresh_from_db()
-    assert user.profile.openai_api_key == "sk-new"
+    assert user.profile.get_openai_api_key() == "sk-new-0123456789abcdef"
     assert user.profile.openai_integration_enabled is False
 
 
 def test_api_never_exposes_users_openai_key(client, user, company):
-    user.profile.openai_api_key = "sk-super-secret"
+    user.profile.set_openai_api_key("sk-super-secret")
     user.profile.save()
     client.force_login(user)
 
-    for name, args in [("company-list", []), ("company-detail", [company.id]), ("readiness-list", []), ("signal-feed", [])]:
+    for name, args in [
+        ("company-list", []),
+        ("company-detail", [company.id]),
+        ("readiness-list", []),
+        ("signal-feed", []),
+    ]:
         assert "sk-super-secret" not in client.get(reverse(name, args=args)).content.decode()

@@ -1,0 +1,13 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[lint]
+# pycodestyle, pyflakes, import order, bugbear, pyupgrade, django
+select = ["E", "W", "F", "I", "B", "UP", "DJ"]
+# Line length is enforced by `ruff format`; long string literals are allowed.
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+"config/settings/*.py" = ["F403", "F405"]
+"**/tests/*.py" = ["B017"]

@@ -1,4 +1,5 @@
 """Signal persistence (dedupe) and aggregation into readiness boosts."""
+
 from datetime import timedelta
 
 import pytest
@@ -27,12 +28,16 @@ def raw(title="Hiring AEs", kind="hiring", source="jobs", **extra):
 
 
 def test_fingerprint_is_case_and_whitespace_insensitive_on_title():
-    assert build_signal_fingerprint("jobs", "hiring", "  Hiring AEs ") == build_signal_fingerprint("jobs", "hiring", "hiring aes")
+    assert build_signal_fingerprint("jobs", "hiring", "  Hiring AEs ") == build_signal_fingerprint(
+        "jobs", "hiring", "hiring aes"
+    )
     assert build_signal_fingerprint("jobs", "hiring", "x") != build_signal_fingerprint("news", "hiring", "x")
 
 
 def test_collect_persists_new_signals_and_returns_count(company):
-    created = services.collect_signals_for_company(company, [StubCollector([raw(), raw("Raised Series B", "funding", "news")])])
+    created = services.collect_signals_for_company(
+        company, [StubCollector([raw(), raw("Raised Series B", "funding", "news")])]
+    )
 
     assert created == 2
     assert company.signals.count() == 2
@@ -78,7 +83,9 @@ def test_defaults_applied_for_optional_fields(company):
 
 # --------------------------------------------------------------------------- summarize
 def make_signal(company, kind, weight, days_ago=0, title=None):
-    signal = Signal.objects.create(company=company, source="news", kind=kind, title=title or f"{kind}-{weight}-{days_ago}", weight=weight)
+    signal = Signal.objects.create(
+        company=company, source="news", kind=kind, title=title or f"{kind}-{weight}-{days_ago}", weight=weight
+    )
     if days_ago:
         Signal.objects.filter(pk=signal.pk).update(detected_at=timezone.now() - timedelta(days=days_ago))
     return signal

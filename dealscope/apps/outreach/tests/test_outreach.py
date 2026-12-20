@@ -1,4 +1,5 @@
 """Outreach messages: replacement semantics and tenant-scoped API with persona filter."""
+
 import pytest
 from django.urls import reverse
 
@@ -19,11 +20,16 @@ def test_replace_outreach_messages_replaces_and_defaults(company):
 
 
 def test_outreach_api_is_tenant_scoped_and_filters_by_persona(auth_client, company, foreign_company):
-    replace_outreach_messages(company, [
-        {"persona_type": "ceo", "message_type": "cold_email", "body": "ceo"},
-        {"persona_type": "revops", "message_type": "linkedin", "body": "revops"},
-    ])
-    replace_outreach_messages(foreign_company, [{"persona_type": "ceo", "message_type": "cold_email", "body": "secret"}])
+    replace_outreach_messages(
+        company,
+        [
+            {"persona_type": "ceo", "message_type": "cold_email", "body": "ceo"},
+            {"persona_type": "revops", "message_type": "linkedin", "body": "revops"},
+        ],
+    )
+    replace_outreach_messages(
+        foreign_company, [{"persona_type": "ceo", "message_type": "cold_email", "body": "secret"}]
+    )
 
     url = reverse("company-outreach", args=[company.id])
     assert sorted(m["body"] for m in auth_client.get(url).json()) == ["ceo", "revops"]

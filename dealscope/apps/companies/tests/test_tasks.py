@@ -1,4 +1,5 @@
 """Company pipeline Celery task: status transitions."""
+
 from unittest.mock import patch
 
 import pytest
@@ -31,3 +32,9 @@ def test_task_marks_company_failed_and_records_error(company):
     company.refresh_from_db()
     assert company.status == Company.ProcessingStatus.FAILED
     assert company.last_error == "scrape blew up"
+
+
+def test_task_retries_only_network_errors():
+    import requests
+
+    assert run_company_pipeline.autoretry_for == (requests.RequestException,)

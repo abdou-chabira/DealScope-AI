@@ -5,7 +5,6 @@ from typing import Any
 from django.conf import settings
 from openai import OpenAI
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -35,7 +34,7 @@ def _try_json_completion(client: OpenAI, model: str, prompt: str) -> dict[str, A
         text = completion.output_text.strip()
         return json.loads(text)
     except Exception as exc:  # noqa: BLE001 - we want graceful provider fallback
-        logger.warning("AI completion failed for model '%s': %s", model, exc)
+        logger.warning("AI completion failed for model '%s': %s", model, type(exc).__name__)
         return None
 
 
@@ -94,7 +93,7 @@ def detect_competitors(
         {"name": "Competitor E", "website": "", "reason": "Similar pricing model"},
     ]
     prompt = (
-        "Return JSON only as {\"competitors\":[{\"name\":\"\",\"website\":\"\",\"reason\":\"\"}]}. "
+        'Return JSON only as {"competitors":[{"name":"","website":"","reason":""}]}. '
         "Provide exactly 5 competitors. "
         f"Company: {name}. Description: {description}"
     )
@@ -133,8 +132,8 @@ def extract_intent_signals(
     """Extract concrete, recent buyer-intent signals from scraped page text."""
     fallback: dict[str, Any] = {"signals": []}
     prompt = (
-        "Return JSON only as {\"signals\":[{\"kind\":\"hiring|funding|leadership|product_launch|expansion|other\","
-        "\"title\":\"\",\"description\":\"\",\"weight\":1}]}. "
+        'Return JSON only as {"signals":[{"kind":"hiring|funding|leadership|product_launch|expansion|other",'
+        '"title":"","description":"","weight":1}]}. '
         "Extract concrete, recent buyer-intent signals for this company that are clearly supported by the text "
         "(e.g. active hiring, funding raised, new leadership, product launch, market expansion). "
         "weight is an integer 1-10 for how strong the buying signal is. Do not invent signals. Return an empty list if none. "
@@ -228,7 +227,7 @@ def generate_outreach_messages(
         },
     ]
     prompt = (
-        "Return JSON only as {\"messages\":[{\"persona_type\":\"ceo|vp_sales|revops\",\"message_type\":\"cold_email|linkedin|follow_up\",\"subject\":\"\",\"body\":\"\"}]}. "
+        'Return JSON only as {"messages":[{"persona_type":"ceo|vp_sales|revops","message_type":"cold_email|linkedin|follow_up","subject":"","body":""}]}. '
         "Provide exactly 9 messages total: for each persona (ceo, vp_sales, revops), include one cold_email, one linkedin, and one follow_up. "
         f"Company: {name}. Summary: {summary}. Pain points: {pain_points}"
     )

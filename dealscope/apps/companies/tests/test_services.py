@@ -1,11 +1,11 @@
 """Company services: URL normalisation and the intelligence pipeline orchestration."""
+
 from unittest.mock import patch
 
 import pytest
 
 from apps.analysis.models import Competitor
 from apps.companies import services
-from apps.companies.models import Company
 from apps.insights.models import BuyerReadinessScore, CompanyInsight
 from apps.outreach.models import OutreachMessage
 
@@ -14,7 +14,11 @@ S = "apps.companies.services."
 
 @pytest.mark.parametrize(
     "raw,expected",
-    [("https://acme.com/", "https://acme.com"), ("  https://acme.com  ", "https://acme.com"), ("https://acme.com", "https://acme.com")],
+    [
+        ("https://acme.com/", "https://acme.com"),
+        ("  https://acme.com  ", "https://acme.com"),
+        ("https://acme.com", "https://acme.com"),
+    ],
 )
 def test_normalize_company_url(raw, expected):
     assert services.normalize_company_url(raw) == expected
@@ -39,8 +43,18 @@ def test_get_or_create_is_scoped_per_owner(user, other_user):
 
 
 # --------------------------------------------------------------------------- pipeline
-SUMMARY = {"summary": "Acme sells anvils.", "target_audience": "Coyotes", "revenue_model": "SaaS", "strengths": ["Brand"]}
-SALES = {"pain_points": ["Gravity"], "likely_objections": ["Price"], "budget_tier": "enterprise", "buying_signals": ["Hiring"]}
+SUMMARY = {
+    "summary": "Acme sells anvils.",
+    "target_audience": "Coyotes",
+    "revenue_model": "SaaS",
+    "strengths": ["Brand"],
+}
+SALES = {
+    "pain_points": ["Gravity"],
+    "likely_objections": ["Price"],
+    "budget_tier": "enterprise",
+    "buying_signals": ["Hiring"],
+}
 COMPETITORS = [{"name": "Beta Corp", "website": "https://beta.com", "reason": "Same buyers"}]
 OUTREACH = [{"persona_type": "ceo", "message_type": "cold_email", "subject": "Hi", "body": "Hello"}]
 PROFILE = {"name": "Acme Inc", "description": "Anvils for all", "industry": "saas", "tech_stack": ["react"]}
@@ -48,16 +62,23 @@ PROFILE = {"name": "Acme Inc", "description": "Anvils for all", "industry": "saa
 
 @pytest.fixture
 def pipeline_mocks():
-    with patch(S + "scrape_company_profile", return_value=PROFILE) as scrape, \
-         patch(S + "generate_company_summary", return_value=SUMMARY) as summary, \
-         patch(S + "generate_sales_insights", return_value=SALES) as sales, \
-         patch(S + "detect_competitors", return_value=COMPETITORS) as competitors, \
-         patch(S + "generate_outreach_messages", return_value=OUTREACH) as outreach, \
-         patch(S + "collect_signals_for_company", return_value=0) as signals, \
-         patch(S + "track_company_competitors", return_value={}) as track:
+    with (
+        patch(S + "scrape_company_profile", return_value=PROFILE) as scrape,
+        patch(S + "generate_company_summary", return_value=SUMMARY) as summary,
+        patch(S + "generate_sales_insights", return_value=SALES) as sales,
+        patch(S + "detect_competitors", return_value=COMPETITORS) as competitors,
+        patch(S + "generate_outreach_messages", return_value=OUTREACH) as outreach,
+        patch(S + "collect_signals_for_company", return_value=0) as signals,
+        patch(S + "track_company_competitors", return_value={}) as track,
+    ):
         yield {
-            "scrape": scrape, "summary": summary, "sales": sales, "competitors": competitors,
-            "outreach": outreach, "signals": signals, "track": track,
+            "scrape": scrape,
+            "summary": summary,
+            "sales": sales,
+            "competitors": competitors,
+            "outreach": outreach,
+            "signals": signals,
+            "track": track,
         }
 
 
@@ -96,7 +117,7 @@ def test_pipeline_propagates_scrape_failure(company, pipeline_mocks):
 
 @pytest.mark.django_db
 def test_pipeline_uses_owners_api_key_when_openai_enabled(company, pipeline_mocks):
-    company.owner.profile.openai_api_key = "sk-user"
+    company.owner.profile.set_openai_api_key("sk-user")
     company.owner.profile.save()
 
     services.run_company_intelligence_pipeline(company)
@@ -108,7 +129,7 @@ def test_pipeline_uses_owners_api_key_when_openai_enabled(company, pipeline_mock
 @pytest.mark.django_db
 def test_pipeline_skips_openai_and_key_when_integration_disabled(company, pipeline_mocks):
     profile = company.owner.profile
-    profile.openai_api_key = "sk-user"
+    profile.set_openai_api_key("sk-user")
     profile.openai_integration_enabled = False
     profile.save()
 
@@ -128,10 +149,3 @@ def test_rerunning_pipeline_replaces_rather_than_duplicates(company, pipeline_mo
     assert Competitor.objects.filter(company=company).count() == 1
     assert OutreachMessage.objects.filter(company=company).count() == 1
     assert CompanyInsight.objects.filter(company=company).count() == 1
-
-
-@pytest.mark.django_db
-def test_resolve_key_handles_company_without_owner(make_company, user):
-    orphan = Company.objects.create(owner=None, name="x", url="https://x.com")
-    assert services._resolve_openai_api_key_for_company(orphan) == ""
-    assert services._is_openai_enabled_for_company(orphan) is True

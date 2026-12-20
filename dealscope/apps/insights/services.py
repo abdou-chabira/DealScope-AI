@@ -1,5 +1,5 @@
-from typing import Any
 from datetime import timedelta
+from typing import Any
 
 from django.utils import timezone
 
@@ -49,8 +49,8 @@ def _build_explanation(
     score: int,
     insight: CompanyInsight | None,
 ) -> str:
-    buying_signals_count = len((insight.buying_signals or [])) if insight else 0
-    pain_points_count = len((insight.pain_points or [])) if insight else 0
+    buying_signals_count = len(insight.buying_signals or []) if insight else 0
+    pain_points_count = len(insight.pain_points or []) if insight else 0
     return (
         f"Readiness score is {score}/100. "
         f"Fit={fit_score}, Intent={intent_score}, Change={change_score}, Pain={pain_score}. "
@@ -83,7 +83,9 @@ def upsert_buyer_readiness_score(company: Company, insight: CompanyInsight | Non
     pain_points = (insight.pain_points if insight else []) or []
     pain_score = _clamp_score(min(len(pain_points), 6) * 15)
 
-    weighted_score = _clamp_score((0.25 * fit_score) + (0.30 * intent_score) + (0.30 * change_score) + (0.15 * pain_score))
+    weighted_score = _clamp_score(
+        (0.25 * fit_score) + (0.30 * intent_score) + (0.30 * change_score) + (0.15 * pain_score)
+    )
     readiness_band = _classify_readiness_band(weighted_score)
 
     today = timezone.now().date()

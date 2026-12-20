@@ -4,6 +4,7 @@ from collections.abc import Iterable
 
 from apps.common.services import scraper
 from apps.common.services.ai import summarize_competitor_change
+from apps.common.services.credentials import resolve_ai_credentials
 from apps.companies.models import Company
 
 from .models import Competitor, CompetitorChange, CompetitorSnapshot
@@ -69,7 +70,7 @@ def _diff_snapshots(
             CompetitorChange(
                 competitor=competitor,
                 change_type=CompetitorChange.ChangeType.HEADLINE,
-                summary=f"Headline changed to \"{scraped['headline']}\".",
+                summary=f'Headline changed to "{scraped["headline"]}".',
                 old_value=previous.headline,
                 new_value=scraped["headline"],
             )
@@ -159,7 +160,7 @@ def track_competitor(competitor: Competitor, api_key: str = "", allow_openai: bo
 
 def track_company_competitors(company: Company) -> dict:
     """Track every competitor of a company. Resilient to per-competitor failures."""
-    api_key, allow_openai = _resolve_ai_credentials(company)
+    api_key, allow_openai = resolve_ai_credentials(company.owner)
     tracked = 0
     changes = 0
     for competitor in company.competitors.all():
@@ -172,15 +173,3 @@ def track_company_competitors(company: Company) -> dict:
             tracked += 1
         changes += result["changes"]
     return {"company_id": company.id, "competitors_tracked": tracked, "changes_detected": changes}
-
-
-def _resolve_ai_credentials(company: Company) -> tuple[str, bool]:
-    owner = company.owner
-    if not owner:
-        return "", True
-    profile = getattr(owner, "profile", None)
-    if not profile:
-        return "", True
-    allow_openai = profile.openai_integration_enabled
-    api_key = (profile.openai_api_key or "") if allow_openai else ""
-    return api_key, allow_openai

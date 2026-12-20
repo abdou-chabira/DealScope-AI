@@ -1,9 +1,8 @@
-from django.contrib.auth import get_user_model
+import logging
 from urllib.parse import urlparse
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
-
-import logging
 
 from apps.analysis.services import replace_company_competitors, track_company_competitors
 from apps.common.services.ai import (
@@ -12,6 +11,7 @@ from apps.common.services.ai import (
     generate_outreach_messages,
     generate_sales_insights,
 )
+from apps.common.services.credentials import resolve_ai_credentials
 from apps.common.services.scraper import scrape_company_profile
 from apps.insights.services import upsert_buyer_readiness_score, upsert_company_insight
 from apps.outreach.services import replace_outreach_messages
@@ -43,27 +43,8 @@ def get_or_create_company_from_url(url: str, owner: User) -> tuple[Company, bool
     )
 
 
-def _resolve_openai_api_key_for_company(company: Company) -> str:
-    if not company.owner:
-        return ""
-    profile = getattr(company.owner, "profile", None)
-    if not profile or not profile.openai_integration_enabled:
-        return ""
-    return (profile.openai_api_key if profile else "") or ""
-
-
-def _is_openai_enabled_for_company(company: Company) -> bool:
-    if not company.owner:
-        return True
-    profile = getattr(company.owner, "profile", None)
-    if not profile:
-        return True
-    return profile.openai_integration_enabled
-
-
 def run_company_intelligence_pipeline(company: Company) -> Company:
-    user_openai_api_key = _resolve_openai_api_key_for_company(company)
-    openai_enabled = _is_openai_enabled_for_company(company)
+    user_openai_api_key, openai_enabled = resolve_ai_credentials(company.owner)
     profile = scrape_company_profile(company.url)
 
     company.name = profile["name"] or company.name

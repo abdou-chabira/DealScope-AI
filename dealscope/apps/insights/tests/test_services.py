@@ -1,4 +1,5 @@
 """Buyer-readiness scoring: dimensions, weighting, bands, deltas and signal boosts."""
+
 from datetime import timedelta
 
 import pytest
@@ -18,7 +19,16 @@ def test_clamp_score(value, expected):
 
 @pytest.mark.parametrize(
     "score,band",
-    [(100, Band.HOT), (80, Band.HOT), (79, Band.WARM), (60, Band.WARM), (59, Band.NURTURE), (40, Band.NURTURE), (39, Band.PARK), (0, Band.PARK)],
+    [
+        (100, Band.HOT),
+        (80, Band.HOT),
+        (79, Band.WARM),
+        (60, Band.WARM),
+        (59, Band.NURTURE),
+        (40, Band.NURTURE),
+        (39, Band.PARK),
+        (0, Band.PARK),
+    ],
 )
 def test_band_thresholds(score, band):
     assert services._classify_readiness_band(score) == band
@@ -56,7 +66,12 @@ def test_dimension_scores_are_capped_and_weighted(rich_company):
     readiness = services.upsert_buyer_readiness_score(rich_company)
 
     # fit 35+30+7*5, intent 6*14+16, change 5*12+4*10, pain 6*15
-    assert (readiness.fit_score, readiness.intent_score, readiness.change_score, readiness.pain_score) == (100, 100, 100, 90)
+    assert (readiness.fit_score, readiness.intent_score, readiness.change_score, readiness.pain_score) == (
+        100,
+        100,
+        100,
+        90,
+    )
     expected = round(0.25 * 100 + 0.30 * 100 + 0.30 * 100 + 0.15 * 90)
     assert readiness.score == expected
     assert readiness.readiness_band == Band.HOT
@@ -137,3 +152,40 @@ def test_upsert_company_insight_overwrites_fields(company):
 
     assert CompanyInsight.objects.filter(company=company).count() == 1
     assert (insight.summary, insight.strengths, insight.pain_points, insight.budget_tier) == ("v2", ["x"], [], "smb")
+
+
+@pytest.mark.django_db
+def test_mid_range_score_is_the_weighted_sum_of_its_parts(company):
+    company.industry, company.description = "saas", "Workflow software"
+    company.tech_stack = ["react", "hubspot"]
+    insight = CompanyInsight.objects.create(
+        company=company,
+        buying_signals=["a", "b"],
+        budget_tier="mid",
+        strengths=["a"],
+        likely_objections=["b"],
+        pain_points=["a", "b"],
+    )
+
+    readiness = services.upsert_buyer_readiness_score(company, insight)
+
+    parts = (readiness.fit_score, readiness.intent_score, readiness.change_score, readiness.pain_score)
+    assert parts == (75, 44, 22, 30)
+    assert readiness.score == round(0.25 * 75 + 0.30 * 44 + 0.30 * 22 + 0.15 * 30)
+    assert (readiness.score, readiness.readiness_band) == (43, Band.NURTURE)
+
+
+@pytest.mark.django_db
+def test_signal_boost_to_intent_is_capped(company):
+    for i in range(5):
+        Signal.objects.create(company=company, source="news", kind="funding", title=f"Round {i}", weight=10)
+
+    assert services.upsert_buyer_readiness_score(company).intent_score == 30
+
+
+@pytest.mark.django_db
+def test_signals_older_than_the_window_do_not_move_the_score(company):
+    signal = Signal.objects.create(company=company, source="jobs", kind="hiring", title="Hiring", weight=5)
+    Signal.objects.filter(pk=signal.pk).update(detected_at=timezone.now() - timedelta(days=31))
+
+    assert services.upsert_buyer_readiness_score(company).intent_score == 0

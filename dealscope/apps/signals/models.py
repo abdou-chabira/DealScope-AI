@@ -55,10 +55,10 @@ class Signal(models.Model):
             models.UniqueConstraint(fields=["company", "fingerprint"], name="unique_company_signal_fingerprint"),
         ]
 
+    def __str__(self) -> str:
+        return f"[{self.get_kind_display()}] {self.title} ({self.company.name})"
+
     def save(self, *args, **kwargs):
         if not self.fingerprint:
             self.fingerprint = build_signal_fingerprint(self.source, self.kind, self.title)
         super().save(*args, **kwargs)
-
-    def __str__(self) -> str:
-        return f"[{self.get_kind_display()}] {self.title} ({self.company.name})"

@@ -13,7 +13,7 @@
       --surface: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
       --border-strong: rgba(255,255,255,0.18);
       --text: #eaf0fb; --text-muted: #93a1bd;
-      --accent-3: #22d3ee; --success: #34d399;
+      --accent-3: #22d3ee; --success: #34d399; --warn: #fbbf24; --error: #fb7185;
       --grad: linear-gradient(120deg,#818cf8,#c084fc 45%,#22d3ee);
       --font: 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
       --display: 'Space Grotesk',var(--font);
@@ -35,7 +35,7 @@
     @keyframes float { 0%,100%{transform:translate(0,0) scale(1);} 50%{transform:translate(40px,30px) scale(1.08);} }
 
     .card {
-      width: 100%; max-width: 480px;
+      width: 100%; max-width: 520px;
       background: var(--surface); border: 1px solid var(--border-strong);
       border-radius: 22px; padding: 2rem;
       backdrop-filter: blur(16px);
@@ -64,20 +64,20 @@
       width: 100%; padding: 0.75rem 0.85rem;
       background: rgba(255,255,255,0.04); color: var(--text);
       border: 1px solid var(--border); border-radius: 11px;
-      font-size: 0.98rem; font-family: var(--font); transition: all 0.2s ease;
+      font-size: 1rem; font-family: var(--font); transition: all 0.2s ease;
     }
-    input::placeholder { color: #5b6885; }
-    input:focus { outline: none; border-color: rgba(129,140,248,0.6); background: rgba(255,255,255,0.06); box-shadow: 0 0 0 4px rgba(99,102,241,0.15); }
+    input::placeholder { color: var(--text-muted); opacity: 0.7; }
+    input:focus { outline: none; border-color: rgba(129,140,248,0.9); background: rgba(255,255,255,0.06); box-shadow: 0 0 0 4px rgba(99,102,241,0.15); }
 
-    button {
-      width: 100%; margin-top: 1.3rem; cursor: pointer;
+    button[type="submit"] {
+      width: 100%; min-height: 44px; margin-top: 1.3rem; cursor: pointer;
       font-family: var(--font); font-weight: 700; font-size: 1rem; color: #0b0b18;
       background: var(--grad); border: none; border-radius: 12px; padding: 0.85rem;
       box-shadow: 0 10px 28px -8px rgba(129,140,248,0.6);
       transition: transform 0.15s ease, filter 0.15s ease;
     }
-    button:hover { transform: translateY(-1px); filter: brightness(1.07); }
-    button:active { transform: translateY(0); }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+    button:active:not(:disabled) { transform: translateY(0); }
     .alt { margin: 1.3rem 0 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
     a { color: var(--accent-3); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
@@ -89,6 +89,37 @@
     }
     .page-footer b { color: var(--text); font-weight: 600; }
     .page-footer .sep { opacity: 0.4; }
+
+    button:disabled { cursor: progress; opacity: 0.7; }
+    a:focus-visible, button:focus-visible, input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent-3); outline-offset: 2px; }
+    .toggle-row { min-height: 44px; margin-bottom: 0.4rem; }
+    .field-group { margin-top: 1.2rem; }
+    .help, .hint, .info-line, .field-error { margin: 0.4rem 0 0; font-size: 0.88rem; color: var(--text-muted); overflow-wrap: anywhere; }
+    .hint { margin: 0 0 0.5rem; }
+    .hint strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .field-error { color: var(--error); font-weight: 600; }
+    input[aria-invalid="true"] { border-color: var(--error); }
+    .warning { margin: 0 0 0.5rem; padding: 0.7rem 0.85rem; border: 1px solid var(--warn); border-radius: 11px; font-size: 0.9rem; overflow-wrap: anywhere; }
+    .warning strong { color: var(--warn); }
+    .remove-row { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; margin-top: 0.6rem; }
+    .remove-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #818cf8; cursor: pointer; flex: none; }
+    .remove-row label { margin: 0; font-weight: 500; cursor: pointer; }
+    #form-feedback { margin: 0 0 1.2rem; padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid var(--border-strong); font-size: 0.92rem; overflow-wrap: anywhere; animation: fade-in 0.4s ease both; }
+    #form-feedback:focus-visible { outline: 2px solid var(--accent-3); outline-offset: 2px; }
+    #form-feedback.flash { border-color: var(--success); }
+    #form-feedback.flash .prefix { color: var(--success); }
+    #form-feedback.errors { border-color: var(--error); }
+    #form-feedback.errors .prefix, #form-feedback.errors .summary-title { color: var(--error); }
+    #form-feedback .summary-title { margin: 0 0 0.35rem; font-weight: 700; }
+    #form-feedback ul { margin: 0; padding-left: 1.2rem; }
+    #form-feedback p { margin: 0; }
+    .prefix { font-weight: 700; }
+    @keyframes fade-in { from { opacity: 0; } }
+    @media (max-width: 640px) {
+      body { padding: 1rem; }
+      .card { padding: 1.25rem; max-width: none; }
+      .page-footer { position: static; margin-top: 1rem; }
+    }
     @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -97,16 +128,56 @@
   <div class="card">
     <div class="brand"><span class="logo"></span><b>DealScope&nbsp;AI</b></div>
     <h1>Account Settings</h1>
-    <p class="lead">Control whether your account uses OpenAI, and optionally save your personal OpenAI key.</p>
-    <form method="post">
+    <p class="lead">Choose whether DealScope uses OpenAI for your analyses, and optionally add your own key.</p>
+    <form method="post" id="settings-form" novalidate>
       {% csrf_token %}
+      {% if form.errors %}
+        <div id="form-feedback" class="errors" role="alert" tabindex="-1">
+          <p class="summary-title"><span class="prefix">Error:</span> Fix the problem{% if form.errors|length > 1 %}s{% endif %} below to save.</p>
+          <ul>
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            {% for error in form.openai_api_key.errors %}<li><a href="#id_openai_api_key">{{ error }}</a></li>{% endfor %}
+          </ul>
+        </div>
+      {% elif messages %}
+        <div id="form-feedback" class="flash" role="status" tabindex="-1">
+          {% for message in messages %}<p><span class="prefix" aria-hidden="true">&#10003;</span> {{ message }}</p>{% endfor %}
+        </div>
+      {% endif %}
+
       <div class="toggle-row">
         {{ form.openai_integration_enabled }}
-        <label for="{{ form.openai_integration_enabled.id_for_label }}">{{ form.openai_integration_enabled.label }}</label>
+        <label for="id_openai_integration_enabled">Use OpenAI for my analyses</label>
       </div>
-      <label for="{{ form.openai_api_key.id_for_label }}">{{ form.openai_api_key.label }}</label>
-      {{ form.openai_api_key }}
-      <button type="submit">Save Changes</button>
+      <p class="help" style="margin-bottom: 0;">Turn off to stop sending company text to OpenAI. DealScope then uses its built-in fallback.</p>
+
+      <div class="field-group">
+        <label for="id_openai_api_key">OpenAI API key</label>
+        {% if key_state == "saved" %}
+          <p class="hint" id="id_openai_api_key_hint"><span aria-hidden="true">&#128274;</span> Key saved, ending in {{ key_hint }}</p>
+          {% if not integration_enabled %}<p class="info-line" id="id_openai_api_key_info">Your key is kept but not used while the integration is off.</p>{% endif %}
+        {% elif key_state == "unreadable" %}
+          <div class="warning" id="id_openai_api_key_hint">
+            <p><strong><span aria-hidden="true">&#9888;</span> Warning:</strong> A key is saved but can't be read. Enter it again or remove it.</p>
+            <p class="info-line">Until then, DealScope uses its default AI settings.</p>
+          </div>
+        {% endif %}
+        <input type="password" id="id_openai_api_key" name="openai_api_key" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-..."
+          {% if form.openai_api_key.errors %}aria-invalid="true"{% endif %}
+          aria-describedby="{% if form.openai_api_key.errors %}id_openai_api_key_error {% endif %}{% if key_state != "none" %}id_openai_api_key_hint {% endif %}{% if key_state == "saved" and not integration_enabled %}id_openai_api_key_info {% endif %}id_openai_api_key_help">
+        {% if form.openai_api_key.errors %}
+          <p class="field-error" id="id_openai_api_key_error"><span class="prefix">Error:</span> {{ form.openai_api_key.errors.0 }}</p>
+        {% endif %}
+        <p class="help" id="id_openai_api_key_help">{% if key_state == "none" %}Optional. Paste a key that starts with "sk-". DealScope stores it encrypted and only shows the last 4 characters.{% elif key_state == "saved" %}Leave blank to keep your current key. Paste a new key to replace it.{% else %}Paste your key again to replace it.{% endif %}</p>
+        {% if key_state != "none" %}
+          <div class="remove-row">
+            {{ form.remove_openai_api_key }}
+            <label for="id_remove_openai_api_key">Remove saved key</label>
+          </div>
+        {% endif %}
+      </div>
+
+      <button type="submit" id="save-btn">Save settings</button>
     </form>
     <p class="alt"><a href="/">← Back to dashboard</a></p>
   </div>
@@ -115,5 +186,28 @@
     <span class="sep">·</span>
     <a href="https://abdou-chabira.github.io/MyPortfolio/" target="_blank" rel="noopener">Contact us</a>
   </footer>
+  <script>
+    (function () {
+      var feedback = document.getElementById('form-feedback');
+      if (feedback) feedback.focus();
+
+      var formEl = document.getElementById('settings-form');
+      var btn = document.getElementById('save-btn');
+      function restore() {
+        btn.disabled = false;
+        btn.textContent = 'Save settings';
+        formEl.removeAttribute('aria-busy');
+      }
+      formEl.addEventListener('submit', function () {
+        // Disable after the browser has collected the form data, so the POST still goes out.
+        setTimeout(function () {
+          btn.disabled = true;
+          btn.textContent = 'Saving\u2026';
+          formEl.setAttribute('aria-busy', 'true');
+        }, 0);
+      });
+      window.addEventListener('pageshow', restore);
+    })();
+  </script>
 </body>
 </html>

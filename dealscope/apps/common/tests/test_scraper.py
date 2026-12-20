@@ -1,4 +1,5 @@
 """Scraper helpers: parsing, heuristics, and never-raise fetching."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,7 +27,12 @@ def ok_response(text):
 
 @pytest.mark.parametrize(
     "text,industry",
-    [("Modern payment rails", "fintech"), ("Patient scheduling for clinics", "healthtech"), ("A cosy bakery", "unknown"), ("", "unknown")],
+    [
+        ("Modern payment rails", "fintech"),
+        ("Patient scheduling for clinics", "healthtech"),
+        ("A cosy bakery", "unknown"),
+        ("", "unknown"),
+    ],
 )
 def test_detect_industry(text, industry):
     assert scraper.detect_industry(text) == industry
@@ -45,7 +51,12 @@ def test_extract_visible_text_strips_scripts_and_limits():
 
 @pytest.mark.parametrize(
     "html,expected",
-    [(PAGE, "Get paid faster"), ("<title> Only title </title>", "Only title"), ("<p>nothing</p>", ""), ("<h1>" + "x" * 300 + "</h1>", "x" * 255)],
+    [
+        (PAGE, "Get paid faster"),
+        ("<title> Only title </title>", "Only title"),
+        ("<p>nothing</p>", ""),
+        ("<h1>" + "x" * 300 + "</h1>", "x" * 255),
+    ],
 )
 def test_extract_headline(html, expected):
     assert scraper.extract_headline(html) == expected

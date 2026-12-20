@@ -1,4 +1,5 @@
 """Companies API: auth, tenant isolation, ingest/reprocess contract and list filters."""
+
 from unittest.mock import patch
 
 import pytest
@@ -64,8 +65,15 @@ def test_detail_returns_expected_shape(auth_client, company):
     assert response.status_code == 200
     body = response.json()
     assert set(body) >= {
-        "id", "name", "url", "status", "tech_stack", "insight",
-        "readiness_score", "competitors", "outreach_messages",
+        "id",
+        "name",
+        "url",
+        "status",
+        "tech_stack",
+        "insight",
+        "readiness_score",
+        "competitors",
+        "outreach_messages",
     }
     assert body["insight"] is None and body["readiness_score"] is None
 
@@ -129,7 +137,9 @@ def test_ingest_is_idempotent_for_trailing_slash(auth_client, user):
     strict=True,
     reason="SECURITY DEFECT: ingest accepts internal/metadata URLs (SSRF). Remove xfail once URLs are validated.",
 )
-@pytest.mark.parametrize("url", ["http://169.254.169.254/latest/meta-data", "http://127.0.0.1:6379", "http://localhost/admin"])
+@pytest.mark.parametrize(
+    "url", ["http://169.254.169.254/latest/meta-data", "http://127.0.0.1:6379", "http://localhost/admin"]
+)
 def test_ingest_rejects_internal_network_urls(auth_client, url):
     with patch(DELAY):
         response = auth_client.post(reverse("company-ingest"), {"url": url}, format="json")
@@ -191,8 +201,6 @@ def test_list_orders_by_readiness_ascending(auth_client, scored_companies):
 
 
 def test_list_ignores_malformed_filters(auth_client, scored_companies):
-    response = auth_client.get(
-        reverse("company-list"), {"min_readiness": "abc", "ordering": "owner__password"}
-    )
+    response = auth_client.get(reverse("company-list"), {"min_readiness": "abc", "ordering": "owner__password"})
     assert response.status_code == 200
     assert len(response.json()) == 3

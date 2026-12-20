@@ -24,6 +24,7 @@ import logging
 
 from apps.common.services import scraper
 from apps.common.services.ai import extract_intent_signals
+from apps.common.services.credentials import resolve_ai_credentials
 from apps.companies.models import Company
 
 from .models import Signal
@@ -133,7 +134,7 @@ class NewsFundingCollector(BaseSignalCollector):
             if careers_html:
                 careers_text = scraper.extract_visible_text(careers_html, limit=1500)
 
-        api_key, allow_openai = _resolve_ai_credentials(company)
+        api_key, allow_openai = resolve_ai_credentials(company.owner)
         raw_signals = extract_intent_signals(
             company.name, page_text, careers_text, api_key=api_key, allow_openai=allow_openai
         )
@@ -163,19 +164,6 @@ class NewsFundingCollector(BaseSignalCollector):
                 }
             )
         return results
-
-
-def _resolve_ai_credentials(company: Company) -> tuple[str, bool]:
-    """Mirror the per-owner OpenAI key / toggle used by the main pipeline."""
-    owner = company.owner
-    if not owner:
-        return "", True
-    profile = getattr(owner, "profile", None)
-    if not profile:
-        return "", True
-    allow_openai = profile.openai_integration_enabled
-    api_key = (profile.openai_api_key or "") if allow_openai else ""
-    return api_key, allow_openai
 
 
 DEFAULT_COLLECTORS: list[BaseSignalCollector] = [

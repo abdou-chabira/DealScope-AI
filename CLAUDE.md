@@ -11,6 +11,7 @@ All application code lives in `dealscope/`. Run commands from there.
 | --- | --- |
 | Install dev deps | `pip install -r requirements/dev.txt` |
 | Run tests | `pytest` (uses `config.settings.test`: in-memory SQLite, in-memory Celery broker) |
+| Lint / format | `ruff check . && ruff format --check .` (fix: `ruff check --fix . && ruff format .`) |
 | One app's tests | `pytest apps/companies` |
 | Django checks | `python manage.py check` |
 | Missing migrations? | `python manage.py makemigrations --check --dry-run` |
@@ -36,6 +37,15 @@ The UI is `templates/index.html` (one page, design tokens in `:root`, `fetch()` 
   (see `_json_completion` in `ai.py`). Never render LLM/scraped text with `|safe` or `innerHTML`.
 - **No network in tests**: mock `requests`, the OpenAI client and `.delay()`.
 - Never read or edit `.env`, `.env.production` or `docker-compose.prod.yml`.
+
+## Commits & PRs
+
+- [Conventional Commits](https://www.conventionalcommits.org/): `feat(signals): add funding collector`,
+  `fix(scraper): block private IPs`, `test(insights): cover weekly delta`, `chore: …`, `docs: …`.
+- Imperative mood, ≤72-char subject, body explains *why*. One logical change per commit —
+  squash "wip"/"fix typo" commits before pushing. Never repeat the same subject twice.
+- Every PR fills in `.github/pull_request_template.md` and links its spec folder if it has one.
+- Lint before committing: `ruff check . && ruff format --check .` (CI enforces both).
 
 ## Agentic workflow
 

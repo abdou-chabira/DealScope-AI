@@ -235,6 +235,7 @@ docker compose -f docker-compose.prod.yml exec web \
 
 - [ ] Groq `FALLBACK_AI_API_KEY` from `.env.example` **rotated** (it's in git history).
 - [ ] `DJANGO_SECRET_KEY` is a fresh 64-char random value (app refuses to boot on `change-me`).
+- [ ] `FIELD_ENCRYPTION_KEYS` set (Fernet key(s), same value for web and Celery workers; app refuses to boot without it) and `CACHE_URL` points at Redis db 2.
 - [ ] `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` set to your real domain.
 - [ ] RDS and ElastiCache have **Public access = No** and only allow the web SG.
 - [ ] SSH (port 22) restricted to your IP.

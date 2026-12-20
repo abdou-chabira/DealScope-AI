@@ -1,10 +1,11 @@
 """Competitor tracking: snapshotting, change detection and batch resilience."""
+
 from unittest.mock import patch
 
 import pytest
 
 from apps.analysis import services
-from apps.analysis.models import Competitor, CompetitorChange, CompetitorSnapshot
+from apps.analysis.models import Competitor, CompetitorChange
 
 pytestmark = pytest.mark.django_db
 
@@ -76,7 +77,10 @@ def test_removed_fields_and_dropped_tech_are_not_reported_as_changes(competitor)
     with patch(SCRAPE, return_value=site(tech=("react", "segment"))):
         services.track_competitor(competitor)
 
-    with patch(SCRAPE, return_value=site(headline="", meta="", pricing="", tech=("react",))), patch(SUMMARIZE) as summarize:
+    with (
+        patch(SCRAPE, return_value=site(headline="", meta="", pricing="", tech=("react",))),
+        patch(SUMMARIZE) as summarize,
+    ):
         result = services.track_competitor(competitor)
 
     assert result["changes"] == 0
@@ -112,4 +116,26 @@ def test_scrape_competitor_reads_homepage_and_pricing_page():
     with patch("apps.common.services.scraper.fetch_html", side_effect=lambda u, *a, **k: pages.get(u)):
         result = services._scrape_competitor("https://rival.com")
 
-    assert result == {"headline": "Ship faster", "meta_description": "Dev tools", "pricing_summary": "Starter $9 Pro $29", "tech_stack": []}
+    assert result == {
+        "headline": "Ship faster",
+        "meta_description": "Dev tools",
+        "pricing_summary": "Starter $9 Pro $29",
+        "tech_stack": [],
+    }
+
+
+def test_detects_headline_and_tech_changes_from_real_html(competitor, monkeypatch):
+    """End to end through the real HTML parsers; only fetch_html is faked."""
+    from apps.common.services import scraper
+
+    def serve(html):
+        monkeypatch.setattr(scraper, "fetch_html", lambda url, **k: html)
+
+    serve("<h1>Old headline</h1>")
+    services.track_competitor(competitor)
+    serve('<h1>New headline</h1><script src="hs-scripts.com"></script>')
+
+    assert services.track_competitor(competitor)["changes"] == 2
+    change = competitor.changes.get(change_type=Type.HEADLINE)
+    assert (change.old_value, change.new_value) == ("Old headline", "New headline")
+    assert competitor.changes.get(change_type=Type.TECH).new_value == "hubspot"

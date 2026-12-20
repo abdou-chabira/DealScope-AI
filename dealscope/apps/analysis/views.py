@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.companies.models import Company
@@ -60,6 +61,8 @@ class CompanyCompetitorTrackAPIView(APIView):
     """Trigger an on-demand competitor-tracking run for one company."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_refresh"
 
     def post(self, request, company_id: int):
         company = get_object_or_404(Company, pk=company_id, owner=request.user)

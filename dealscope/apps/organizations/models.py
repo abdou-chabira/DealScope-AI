@@ -1,10 +1,6 @@
-from django.db import models
+"""Retired app.
 
-
-class Organization(models.Model):
-    name = models.CharField(max_length=255)
-    website = models.URLField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self) -> str:
-        return self.name
+The Organization model was never used and has been dropped (migration 0002).
+The app stays installed only so the existing migration history resolves;
+remove it once the companies migrations are squashed.
+"""

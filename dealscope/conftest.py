@@ -1,4 +1,5 @@
 """Shared pytest fixtures for DealScope. Add reusable fixtures here."""
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -6,6 +7,7 @@ import httpx
 import pytest
 import requests
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.analysis.models import Competitor
@@ -22,6 +24,12 @@ def _block_network(monkeypatch):
 
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", _refuse)
     monkeypatch.setattr(httpx.Client, "send", _refuse)
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Throttle counters live in the cache; isolate them per test."""
+    cache.clear()
 
 
 # --------------------------------------------------------------------------- users & clients
@@ -84,9 +92,7 @@ def fake_llm_client():
 
     def _make(*outputs):
         client = MagicMock()
-        responses = [
-            out if isinstance(out, Exception) else SimpleNamespace(output_text=out) for out in outputs
-        ]
+        responses = [out if isinstance(out, Exception) else SimpleNamespace(output_text=out) for out in outputs]
         client.responses.create.side_effect = responses
         return client
 

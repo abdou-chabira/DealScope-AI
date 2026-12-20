@@ -1,10 +1,18 @@
+import requests
 from celery import shared_task
 
 from .models import Company
 from .services import run_company_intelligence_pipeline
 
 
-@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, retry_kwargs={"max_retries": 2})
+# Only transient network failures (scraping the target site) are worth retrying.
+# Programming errors and bad data fail fast so they surface instead of looping.
+@shared_task(
+    bind=True,
+    autoretry_for=(requests.RequestException,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 2},
+)
 def run_company_pipeline(self, company_id: int) -> None:
     company = Company.objects.select_related("owner", "owner__profile").get(id=company_id)
     company.status = Company.ProcessingStatus.PROCESSING

@@ -551,7 +551,7 @@
       {% else %}
         <div class="card reveal d3" style="max-width: 640px; margin: 0 auto;">Please <a href="/accounts/login/" style="color: var(--accent-3);">login</a> or <a href="/signup/" style="color: var(--accent-3);">create an account</a> to start analyses.</div>
       {% endif %}
-      <p id="status"></p>
+      <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
     </header>
 
     {% if request.user.is_authenticated %}
@@ -783,20 +783,51 @@
       });
     }
 
+    // Shared 429 handling for every throttled trigger (ingest, reprocess, collect, track).
+    function formatWait(seconds) {
+      if (seconds < 60) return 'less than a minute';
+      const m = Math.ceil(seconds / 60);
+      if (m < 60) return `about ${m} minute${m === 1 ? '' : 's'}`;
+      const h = Math.ceil(seconds / 3600);
+      return `about ${h} hour${h === 1 ? '' : 's'}`;
+    }
+
+    function throttleMessage(res) {
+      const s = parseInt(res.headers.get('Retry-After'), 10);
+      return Number.isFinite(s) && s > 0
+        ? `You've reached the hourly limit for this action. Try again in ${formatWait(s)}.`
+        : "You've reached the hourly limit for this action. Try again in a little while.";
+    }
+
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = `status ${kind}`;
+    }
+
+    function setBusy(isBusy) {
+      setLoading(isBusy);
+      if (form) form.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+    }
+
+    // Returns true when the response was a 429 and has been fully handled (no retry, no polling).
+    function handleThrottled(res) {
+      if (res.status !== 429) return false;
+      setStatus(throttleMessage(res), 'error');
+      setBusy(false);
+      return true;
+    }
+
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        setLoading(true);
-        statusEl.textContent = 'Submitting…';
-        statusEl.className = 'status info';
-        resultEl.textContent = '';
-        renderLiveReadiness(null);
-        renderPersonaOutreach([]);
+        setBusy(true);
+        setStatus('Submitting…', 'info');
 
         let res;
         try {
           res = await fetch('/api/companies/ingest/', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
               'Content-Type': 'application/json',
               'X-CSRFToken': getCookie('csrftoken'),
@@ -804,21 +835,32 @@
             body: JSON.stringify({ url: urlInput.value.trim() }),
           });
         } catch (err) {
-          statusEl.textContent = 'Network error';
-          statusEl.className = 'status error';
-          setLoading(false);
+          setStatus("Couldn't reach DealScope. Check your connection and try again.", 'error');
+          setBusy(false);
           return;
         }
 
-        const data = await res.json();
-        if (!res.ok) {
-          statusEl.textContent = 'Request failed';
-          statusEl.className = 'status error';
+        const data = await res.json().catch(() => ({}));
+        if (handleThrottled(res)) {
           resultEl.textContent = JSON.stringify(data, null, 2);
-          renderLiveReadiness(null);
-          setLoading(false);
           return;
         }
+        if (!res.ok) {
+          setStatus(
+            res.status === 403
+              ? 'Your session has expired. Log in again and retry.'
+              : `Something went wrong (error ${res.status}). Try again in a moment.`,
+            'error'
+          );
+          resultEl.textContent = JSON.stringify(data, null, 2);
+          setBusy(false);
+          return;
+        }
+
+        // Clear previous results only once the new request was accepted.
+        resultEl.textContent = '';
+        renderLiveReadiness(null);
+        renderPersonaOutreach([]);
 
         statusEl.textContent = 'Pipeline started · fetching company data…';
         statusEl.className = 'status info';
@@ -835,7 +877,7 @@
 
           if (companyData.status === 'completed' || companyData.status === 'failed' || attempts >= 20) {
             clearInterval(poll);
-            setLoading(false);
+            setBusy(false);
             statusEl.textContent = `Done · status: ${companyData.status}`;
             statusEl.className = companyData.status === 'completed' ? 'status success' : 'status error';
           }

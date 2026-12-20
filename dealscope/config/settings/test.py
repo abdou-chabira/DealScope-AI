@@ -1,4 +1,5 @@
 """Settings for the pytest suite: fast, isolated, no network."""
+
 from .base import *  # noqa: F401,F403
 
 DEBUG = False
@@ -17,3 +18,9 @@ OPENAI_API_KEY = ""
 FALLBACK_AI_API_KEY = ""
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Fixed, test-only Fernet key (never read from the environment).
+FIELD_ENCRYPTION_KEYS = ["e5N4FJfktW2crXejBtb20P4XHvp3Oh0alCmAlVewejI="]
+
+# Throttle counters live in process memory; no Redis in tests.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

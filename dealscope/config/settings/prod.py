@@ -38,10 +38,32 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 
 # Browsable API off in production (JSON only).
+# Merge into the base dict so the throttle rates are kept.
 REST_FRAMEWORK = {  # noqa: F405
+    **REST_FRAMEWORK,  # noqa: F405
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
-    ]
+    ],
+}
+
+# --- Field encryption (per-user API keys) ---------------------------------
+# Web AND Celery workers need this. Refuse to boot without valid keys.
+if not FIELD_ENCRYPTION_KEYS:  # noqa: F405
+    raise RuntimeError("FIELD_ENCRYPTION_KEYS must be set (comma-separated Fernet keys) in production.")
+from cryptography.fernet import Fernet  # noqa: E402
+
+for _key in FIELD_ENCRYPTION_KEYS:  # noqa: F405
+    try:
+        Fernet(_key)
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("FIELD_ENCRYPTION_KEYS contains a malformed Fernet key.") from exc
+
+# --- Cache (shared throttle counters across workers) ----------------------
+CACHES = {  # noqa: F405
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.getenv("CACHE_URL", "redis://redis:6379/2"),
+    }
 }
 
 # --- Logging: send everything to stdout/stderr for `docker logs` ----------

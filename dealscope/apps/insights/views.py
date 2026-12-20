@@ -10,7 +10,11 @@ class CompanyInsightListAPIView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return CompanyInsight.objects.select_related("company").filter(company__owner=self.request.user).order_by("-generated_at")
+        return (
+            CompanyInsight.objects.select_related("company")
+            .filter(company__owner=self.request.user)
+            .order_by("-generated_at")
+        )
 
 
 class CompanyInsightByCompanyAPIView(generics.RetrieveAPIView):

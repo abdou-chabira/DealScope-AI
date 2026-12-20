@@ -1,4 +1,5 @@
 """Competitor API: tenant isolation on every endpoint, ordering, on-demand tracking."""
+
 from unittest.mock import patch
 
 import pytest
@@ -19,7 +20,9 @@ def foreign_competitor(foreign_company):
     return rival
 
 
-def test_competitors_are_listed_by_name_for_owner_only(auth_client, company, competitor, foreign_company, foreign_competitor):
+def test_competitors_are_listed_by_name_for_owner_only(
+    auth_client, company, competitor, foreign_company, foreign_competitor
+):
     Competitor.objects.create(company=company, name="Alpha")
 
     mine = auth_client.get(reverse("company-competitors", args=[company.id])).json()
@@ -43,7 +46,9 @@ def test_competitor_changes_are_tenant_scoped(auth_client, company, competitor, 
 def test_snapshots_are_tenant_scoped(auth_client, competitor, foreign_competitor):
     CompetitorSnapshot.objects.create(competitor=competitor, headline="mine", content_hash="y")
 
-    assert [s["headline"] for s in auth_client.get(reverse("competitor-snapshots", args=[competitor.id])).json()] == ["mine"]
+    assert [s["headline"] for s in auth_client.get(reverse("competitor-snapshots", args=[competitor.id])).json()] == [
+        "mine"
+    ]
     assert auth_client.get(reverse("competitor-snapshots", args=[foreign_competitor.id])).json() == []
 
 
@@ -63,6 +68,14 @@ def test_track_returns_404_for_other_users_company(auth_client, foreign_company)
     delay.assert_not_called()
 
 
-@pytest.mark.parametrize("name,method", [("company-competitors", "get"), ("company-competitor-changes", "get"), ("competitor-snapshots", "get"), ("company-competitors-track", "post")])
+@pytest.mark.parametrize(
+    "name,method",
+    [
+        ("company-competitors", "get"),
+        ("company-competitor-changes", "get"),
+        ("competitor-snapshots", "get"),
+        ("company-competitors-track", "post"),
+    ],
+)
 def test_requires_authentication(api_client, name, method):
     assert getattr(api_client, method)(reverse(name, args=[1])).status_code in (401, 403)

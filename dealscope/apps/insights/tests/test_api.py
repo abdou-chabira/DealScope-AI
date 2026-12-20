@@ -1,4 +1,5 @@
 """Insights & readiness API: isolation, filters and trend labels."""
+
 import pytest
 from django.urls import reverse
 
@@ -8,7 +9,9 @@ from apps.insights.tasks import recalculate_buyer_readiness_scores_daily
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("name,args", [("insight-list", []), ("readiness-list", []), ("company-insight", [1]), ("company-readiness", [1])])
+@pytest.mark.parametrize(
+    "name,args", [("insight-list", []), ("readiness-list", []), ("company-insight", [1]), ("company-readiness", [1])]
+)
 def test_requires_authentication(api_client, name, args):
     assert api_client.get(reverse(name, args=args)).status_code in (401, 403)
 
@@ -33,7 +36,11 @@ def test_readiness_detail_is_tenant_scoped(auth_client, company, foreign_company
 
 
 def test_readiness_list_filters(auth_client, user, make_company, foreign_company):
-    for url, score, band in [("https://a.com", 90, "hot"), ("https://b.com", 65, "warm"), ("https://c.com", 10, "park")]:
+    for url, score, band in [
+        ("https://a.com", 90, "hot"),
+        ("https://b.com", 65, "warm"),
+        ("https://c.com", 10, "park"),
+    ]:
         BuyerReadinessScore.objects.create(company=make_company(user, url=url), score=score, readiness_band=band)
     BuyerReadinessScore.objects.create(company=foreign_company, score=95, readiness_band="hot")
 

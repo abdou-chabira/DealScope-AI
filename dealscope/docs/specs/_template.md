@@ -26,6 +26,7 @@
 class Thing(models.Model):
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="things")
     ...
+
     class Meta:
         indexes = [...]
         constraints = [...]

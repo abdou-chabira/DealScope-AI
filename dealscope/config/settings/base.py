@@ -8,7 +8,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "change-me")
 DEBUG = False
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+ALLOWED_HOSTS = [
+    host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()
+]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -98,8 +100,22 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
         "rest_framework.renderers.BrowsableAPIRenderer",
-    ]
+    ],
+    # Per-user spend limits for costly endpoints; applied via ScopedRateThrottle on the views.
+    "DEFAULT_THROTTLE_RATES": {
+        "ai_pipeline": os.getenv("THROTTLE_RATE_AI_PIPELINE", "10/hour"),
+        "ai_refresh": os.getenv("THROTTLE_RATE_AI_REFRESH", "30/hour"),
+    },
 }
+
+# Comma-separated Fernet keys. The first encrypts, all decrypt (rotation). See apps/common/crypto.py.
+FIELD_ENCRYPTION_KEYS = [k.strip() for k in os.getenv("FIELD_ENCRYPTION_KEYS", "").split(",") if k.strip()]
+
+# Throttle counters must be shared across workers in production (Redis); LocMem otherwise.
+if os.getenv("CACHE_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": os.getenv("CACHE_URL")}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")

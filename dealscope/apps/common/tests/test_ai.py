@@ -1,4 +1,5 @@
 """AI service: provider fallback chain and validation of untrusted LLM output."""
+
 import json
 from unittest.mock import patch
 
@@ -35,8 +36,10 @@ def test_openai_client_prefers_user_key_over_global():
 
 
 def test_fallback_client_uses_configured_base_url():
-    with override_settings(FALLBACK_AI_API_KEY="gsk", FALLBACK_AI_BASE_URL="https://llm.example/v1"), \
-         patch("apps.common.services.ai.OpenAI") as openai:
+    with (
+        override_settings(FALLBACK_AI_API_KEY="gsk", FALLBACK_AI_BASE_URL="https://llm.example/v1"),
+        patch("apps.common.services.ai.OpenAI") as openai,
+    ):
         ai._fallback_client()
     openai.assert_called_once_with(api_key="gsk", base_url="https://llm.example/v1")
 
@@ -56,14 +59,18 @@ def test_primary_success_short_circuits(fake_llm_client):
 
 @pytest.mark.parametrize("primary_output", ["not json", TimeoutError("slow")])
 def test_falls_back_when_primary_fails(fake_llm_client, primary_output):
-    with patch(PRIMARY, return_value=fake_llm_client(primary_output)), \
-         patch(FALLBACK, return_value=fake_llm_client('{"source": "fallback"}')):
+    with (
+        patch(PRIMARY, return_value=fake_llm_client(primary_output)),
+        patch(FALLBACK, return_value=fake_llm_client('{"source": "fallback"}')),
+    ):
         assert ai._json_completion("p", DEFAULT) == {"source": "fallback"}
 
 
 def test_returns_default_when_all_providers_fail(fake_llm_client):
-    with patch(PRIMARY, return_value=fake_llm_client(RuntimeError("401"))), \
-         patch(FALLBACK, return_value=fake_llm_client("```json oops")):
+    with (
+        patch(PRIMARY, return_value=fake_llm_client(RuntimeError("401"))),
+        patch(FALLBACK, return_value=fake_llm_client("```json oops")),
+    ):
         assert ai._json_completion("p", DEFAULT) == DEFAULT
 
 
@@ -109,21 +116,31 @@ def test_summarize_competitor_change_falls_back_on_empty_summary(fake_llm_client
 
 
 def test_outreach_normalises_and_filters_llm_messages(fake_llm_client):
-    payload = json.dumps({"messages": [
-        {"persona_type": " CEO ", "message_type": "Cold_Email", "subject": "s" * 400, "body": "hi"},
-        {"persona_type": "cfo", "message_type": "cold_email", "body": "invalid persona"},
-        {"persona_type": "revops", "message_type": "sms", "body": "invalid type"},
-        {"message_type": "linkedin", "body": "persona defaults to vp_sales"},
-    ]})
+    payload = json.dumps(
+        {
+            "messages": [
+                {"persona_type": " CEO ", "message_type": "Cold_Email", "subject": "s" * 400, "body": "hi"},
+                {"persona_type": "cfo", "message_type": "cold_email", "body": "invalid persona"},
+                {"persona_type": "revops", "message_type": "sms", "body": "invalid type"},
+                {"message_type": "linkedin", "body": "persona defaults to vp_sales"},
+            ]
+        }
+    )
     with patch(PRIMARY, return_value=fake_llm_client(payload)), patch(FALLBACK, return_value=None):
         messages = ai.generate_outreach_messages("Acme", "summary", ["pain"])
 
-    assert [(m["persona_type"], m["message_type"]) for m in messages] == [("ceo", "cold_email"), ("vp_sales", "linkedin")]
+    assert [(m["persona_type"], m["message_type"]) for m in messages] == [
+        ("ceo", "cold_email"),
+        ("vp_sales", "linkedin"),
+    ]
     assert len(messages[0]["subject"]) == 255
 
 
 def test_outreach_uses_default_set_when_llm_returns_nothing_valid(fake_llm_client):
-    with patch(PRIMARY, return_value=fake_llm_client('{"messages": [{"persona_type": "cfo"}]}')), patch(FALLBACK, return_value=None):
+    with (
+        patch(PRIMARY, return_value=fake_llm_client('{"messages": [{"persona_type": "cfo"}]}')),
+        patch(FALLBACK, return_value=None),
+    ):
         messages = ai.generate_outreach_messages("Acme", "summary", [])
 
     assert len(messages) == 9
@@ -134,19 +151,29 @@ def test_outreach_uses_default_set_when_llm_returns_nothing_valid(fake_llm_clien
 
 
 # --------------------------------------------------------------------------- known defects
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="DEFECT: valid JSON that isn't an object (e.g. a list) crashes callers using .get()")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AttributeError,
+    reason="DEFECT: valid JSON that isn't an object (e.g. a list) crashes callers using .get()",
+)
 def test_non_object_json_falls_back_to_default(fake_llm_client):
     with patch(PRIMARY, return_value=fake_llm_client('[{"name": "x"}]')), patch(FALLBACK, return_value=None):
         assert len(ai.detect_competitors("Acme", "d")) == 5
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="DEFECT: {'competitors': null} from the LLM raises instead of using the default")
+@pytest.mark.xfail(
+    strict=True,
+    raises=TypeError,
+    reason="DEFECT: {'competitors': null} from the LLM raises instead of using the default",
+)
 def test_null_competitors_falls_back_to_default(fake_llm_client):
     with patch(PRIMARY, return_value=fake_llm_client('{"competitors": null}')), patch(FALLBACK, return_value=None):
         assert len(ai.detect_competitors("Acme", "d")) == 5
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="DEFECT: non-dict items in 'messages' crash outreach normalisation")
+@pytest.mark.xfail(
+    strict=True, raises=AttributeError, reason="DEFECT: non-dict items in 'messages' crash outreach normalisation"
+)
 def test_outreach_ignores_non_dict_items(fake_llm_client):
     with patch(PRIMARY, return_value=fake_llm_client('{"messages": ["hello"]}')), patch(FALLBACK, return_value=None):
         assert len(ai.generate_outreach_messages("Acme", "s", [])) == 9

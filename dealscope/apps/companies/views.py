@@ -1,7 +1,8 @@
 from django.shortcuts import get_object_or_404
-from rest_framework.permissions import IsAuthenticated
 from rest_framework import generics, status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Company
@@ -12,6 +13,8 @@ from .tasks import run_company_pipeline
 
 class CompanyCreateAPIView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_pipeline"
 
     def post(self, request):
         serializer = CompanyCreateSerializer(data=request.data)
@@ -74,6 +77,8 @@ class CompanyListAPIView(generics.ListAPIView):
 
 class CompanyReprocessAPIView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_pipeline"
 
     def post(self, request, pk: int):
         company = get_object_or_404(Company, pk=pk, owner=request.user)

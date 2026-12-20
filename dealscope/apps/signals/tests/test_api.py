@@ -1,4 +1,5 @@
 """Signals API and tasks: isolation, filters, on-demand collection."""
+
 from unittest.mock import patch
 
 import pytest
@@ -30,7 +31,10 @@ def test_feed_is_tenant_scoped(auth_client, signals):
     assert titles(auth_client.get(reverse("signal-feed"))) == ["Hiring AEs", "Raised B"]
 
 
-@pytest.mark.parametrize("params,expected", [({"source": "JOBS"}, ["Hiring AEs"]), ({"kind": "funding"}, ["Raised B"]), ({"kind": "nope"}, [])])
+@pytest.mark.parametrize(
+    "params,expected",
+    [({"source": "JOBS"}, ["Hiring AEs"]), ({"kind": "funding"}, ["Raised B"]), ({"kind": "nope"}, [])],
+)
 def test_feed_filters(auth_client, signals, params, expected):
     assert titles(auth_client.get(reverse("signal-feed"), params)) == expected
 

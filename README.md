@@ -21,7 +21,8 @@ Without an AI key the pipeline still runs and uses safe default texts.
 ## Features
 
 - Account creation and login
-- Per-account OpenAI API key settings
+- Per-account OpenAI API key, encrypted at rest (Fernet) and never sent back to the browser
+- Per-user rate limits on the endpoints that trigger scraping and LLM calls
 - Per-account OpenAI integration toggle (enable/disable)
 - Automatic AI provider fallback (OpenAI -> free OpenAI-compatible provider -> safe defaults)
 - Company URL ingestion endpoint
@@ -40,9 +41,22 @@ Without an AI key the pipeline still runs and uses safe default texts.
 
 ## Built with an AI Agent Team
 
-DealScope is developed with a team of specialised [Claude Code](https://claude.com/claude-code)
+New features in DealScope go through a team of specialised [Claude Code](https://claude.com/claude-code)
 sub-agents. Each one has a single responsibility, gets only the tools it needs, and hands work
-off through written specs instead of chat. A workflow skill coordinates them.
+off through written specs instead of chat. A workflow skill coordinates them. The first versions
+of the app were written before this setup existed.
+
+**Worked example: [`secure-ai-credentials`](dealscope/docs/specs/secure-ai-credentials/).** This
+feature encrypts per-user API keys at rest, stops the settings page from sending the key back to the
+browser, rate-limits the endpoints that trigger LLM spend, and replaces three copies of the credential
+logic with one resolver. Every handoff is in the folder:
+
+| Step | Artifact | What it shows |
+| --- | --- | --- |
+| architect | [`design.md`](dealscope/docs/specs/secure-ai-credentials/design.md) | Data model, reversible migration, throttle contract. It also caught a `prod.py` override that would have silently disabled the rate limits. |
+| ux-designer | [`ux.md`](dealscope/docs/specs/secure-ai-credentials/ux.md) | Five page states with exact copy, a 429 message that reads `Retry-After`, accessibility checklist |
+| test-engineer | [`test-report.md`](dealscope/docs/specs/secure-ai-credentials/test-report.md) | Coverage mapped to the test plan, migration tested both ways, mutation checks |
+| security-reviewer | [`security-review.md`](dealscope/docs/specs/secure-ai-credentials/security-review.md) | Verdict, a reproduced race in the throttle counter, hardening items that were fixed |
 
 ```mermaid
 flowchart LR
@@ -112,7 +126,6 @@ dealscope/
 │   ├── urls.py
 │   └── wsgi.py
 ├── apps/
-│   ├── organizations/
 │   ├── companies/
 │   ├── insights/
 │   ├── outreach/
@@ -228,8 +241,7 @@ cd dealscope && pytest
 
 The tests cover scoring, signal collection, competitor change detection, scraping helpers, the AI fallback chain and API access rules, including tenant isolation on every endpoint. They run on `config.settings.test` (in-memory SQLite and Celery broker) and never touch the network.
 
-- `dealscope/tests/`: end-to-end behaviour tests.
-- `dealscope/apps/<app>/tests/`: per-app unit and API tests. Known defects are kept as `xfail(strict=True)` tests until they are fixed.
+Tests live next to the code in `dealscope/apps/<app>/tests/`. Known defects are kept as `xfail(strict=True)` tests until they are fixed, so a fix makes CI flag the test for clean-up. CI also runs `ruff check` and `ruff format --check`.
 
 ## Key API Endpoints
 

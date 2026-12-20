@@ -1,4 +1,5 @@
 """Signal collectors with the scraper and AI boundaries mocked."""
+
 from unittest.mock import patch
 
 import pytest
@@ -89,11 +90,14 @@ def test_news_collector_normalises_llm_output(company):
 
 def test_news_collector_respects_disabled_openai(company):
     profile = company.owner.profile
-    profile.openai_api_key = "sk-user"
+    profile.set_openai_api_key("sk-user")
     profile.openai_integration_enabled = False
     profile.save()
 
-    with patch(FETCH, return_value=HOME), patch.object(collectors, "extract_intent_signals", return_value=[]) as extract:
+    with (
+        patch(FETCH, return_value=HOME),
+        patch.object(collectors, "extract_intent_signals", return_value=[]) as extract,
+    ):
         collectors.NewsFundingCollector().collect(company)
 
     assert extract.call_args.kwargs == {"api_key": "", "allow_openai": False}
