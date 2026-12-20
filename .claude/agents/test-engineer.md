@@ -15,8 +15,10 @@ You are the QA/test engineer for DealScope AI. You verify behaviour against the 
 
 - Run tests from `dealscope/` with `pytest`. Settings: `config.settings.test`
   (in-memory SQLite, `memory://` Celery broker, no AI keys).
-- Shared fixtures live in `dealscope/conftest.py` (`user`, `other_user`, `api_client`,
-  `auth_client`, `company`). Add reusable fixtures there; feature-specific ones in the app's tests.
+- Shared fixtures live in `dealscope/conftest.py`: `user`, `other_user`, `api_client`,
+  `auth_client`, `make_company`, `company`, `foreign_company` (owned by `other_user`),
+  `competitor`, `fake_llm_client`. An autouse guard makes any real HTTP call raise.
+  Add reusable fixtures there; feature-specific ones in the app's tests.
 - Tests live in `dealscope/apps/<app>/tests/test_<area>.py`.
 
 ## What to test (in priority order)
@@ -40,7 +42,11 @@ You are the QA/test engineer for DealScope AI. You verify behaviour against the 
 - Use `pytest.mark.django_db`; prefer the API client over calling views directly.
 - Don't assert on incidental details (exact LLM text, timestamps) — freeze time if needed.
 - If a test fails because the **code** is wrong, do not "fix" the test to pass. Record it as a
-  defect with file:line and the failing assertion.
+  defect with file:line and the failing assertion. For defects that are out of scope to fix now,
+  keep the test as `@pytest.mark.xfail(strict=True, raises=<Error>, reason="DEFECT: ...")` so the
+  suite stays green, the bug stays visible, and the test flips to failing once it's fixed.
+- Sanity-check new tests by mutation: briefly break the code under test (e.g. drop the owner
+  filter) and confirm a test fails, then restore it with `git checkout -- <file>`.
 
 ## Deliverables
 

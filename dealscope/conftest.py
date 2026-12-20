@@ -1,11 +1,30 @@
 """Shared pytest fixtures for DealScope. Add reusable fixtures here."""
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import httpx
 import pytest
+import requests
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
+from apps.analysis.models import Competitor
 from apps.companies.models import Company
 
 
+# --------------------------------------------------------------------------- network guard
+@pytest.fixture(autouse=True)
+def _block_network(monkeypatch):
+    """Fail loudly if any test reaches a real HTTP endpoint (requests or httpx/OpenAI)."""
+
+    def _refuse(*args, **kwargs):
+        raise RuntimeError("Network access is disabled in tests — mock the boundary instead.")
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", _refuse)
+    monkeypatch.setattr(httpx.Client, "send", _refuse)
+
+
+# --------------------------------------------------------------------------- users & clients
 @pytest.fixture
 def user(db):
     return get_user_model().objects.create_user(username="alice", password="pw-alice-123")
@@ -28,11 +47,47 @@ def auth_client(user):
     return client
 
 
+# --------------------------------------------------------------------------- domain objects
 @pytest.fixture
-def company(user):
-    return Company.objects.create(
-        owner=user,
-        name="example.com",
-        url="https://example.com",
-        status=Company.ProcessingStatus.COMPLETED,
-    )
+def make_company(db):
+    def _make(owner, url="https://example.com", **overrides):
+        defaults = {
+            "name": url.split("//")[-1],
+            "status": Company.ProcessingStatus.COMPLETED,
+        }
+        defaults.update(overrides)
+        return Company.objects.create(owner=owner, url=url, **defaults)
+
+    return _make
+
+
+@pytest.fixture
+def company(user, make_company):
+    return make_company(user)
+
+
+@pytest.fixture
+def foreign_company(other_user, make_company):
+    """A company owned by another tenant — must never be visible to `user`."""
+    return make_company(other_user, url="https://secret.io")
+
+
+@pytest.fixture
+def competitor(company):
+    return Competitor.objects.create(company=company, name="Rival", website="https://rival.com", reason="Same market")
+
+
+# --------------------------------------------------------------------------- LLM helpers
+@pytest.fixture
+def fake_llm_client():
+    """Build a fake OpenAI client whose `responses.create` returns the given text(s)."""
+
+    def _make(*outputs):
+        client = MagicMock()
+        responses = [
+            out if isinstance(out, Exception) else SimpleNamespace(output_text=out) for out in outputs
+        ]
+        client.responses.create.side_effect = responses
+        return client
+
+    return _make
