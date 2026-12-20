@@ -1,13 +1,14 @@
 """Scraper helpers: parsing, heuristics, and never-raise fetching."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 import requests
 
 from apps.common.services import scraper
+from apps.common.services.safe_fetch import FetchResult, UnsafeURLError
 
-GET = "apps.common.services.scraper.requests.get"
+SAFE_GET = "apps.common.services.scraper.safe_get"
 
 PAGE = """
 <html><head><title> Acme — Payments </title>
@@ -19,10 +20,8 @@ PAGE = """
 """
 
 
-def ok_response(text):
-    response = MagicMock(text=text)
-    response.raise_for_status.return_value = None
-    return response
+def ok_result(text, url="https://acme.com"):
+    return FetchResult(url=url, status_code=200, content_type="text/html", text=text)
 
 
 @pytest.mark.parametrize(
@@ -73,26 +72,63 @@ def test_find_internal_link_matches_href_or_text_and_resolves_relative():
     assert scraper.find_internal_link("https://acme.com", PAGE, ["blog"]) is None
 
 
-def test_fetch_html_returns_body_with_timeout_and_user_agent():
-    with patch(GET, return_value=ok_response("<p>hi</p>")) as get:
+def test_find_internal_link_accepts_subdomains_and_www_variants():
+    html = '<a href="https://jobs.acme.com/x#frag">Careers</a>'
+    assert scraper.find_internal_link("https://acme.com", html, ["careers"]) == "https://jobs.acme.com/x"
+    html = '<a href="https://acme.com/pricing">Pricing</a>'
+    assert scraper.find_internal_link("https://www.acme.com", html, ["pricing"]) == "https://acme.com/pricing"
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "https://evil.com/pricing",
+        "https://acme.com.evil.com/pricing",
+        "https://notacme.com/pricing",
+        "https://acme.io/pricing",
+        "http://169.254.169.254/pricing",
+        "javascript:pricing()",
+        "ftp://acme.com/pricing",
+    ],
+)
+def test_find_internal_link_rejects_foreign_and_unsafe_links(href):
+    assert scraper.find_internal_link("https://acme.com", f'<a href="{href}">Pricing</a>', ["pricing"]) is None
+
+
+def test_find_internal_link_skips_rejected_match_for_next_one():
+    html = '<a href="https://evil.com/pricing">Pricing</a><a href="/plans">Pricing plans</a>'
+    assert scraper.find_internal_link("https://acme.com", html, ["pricing"]) == "https://acme.com/plans"
+
+
+def test_fetch_html_returns_body_with_timeout():
+    with patch(SAFE_GET, return_value=ok_result("<p>hi</p>")) as get:
         assert scraper.fetch_html("https://acme.com", timeout=5) == "<p>hi</p>"
-    get.assert_called_once_with("https://acme.com", timeout=5, headers=scraper.DEFAULT_HEADERS)
+    get.assert_called_once_with("https://acme.com", timeout=(5, 5))
 
 
-@pytest.mark.parametrize("error", [requests.ConnectionError(), requests.Timeout(), requests.HTTPError("404")])
+@pytest.mark.parametrize(
+    "error",
+    [
+        requests.ConnectionError(),
+        requests.Timeout(),
+        requests.HTTPError("404"),
+        UnsafeURLError("blocked"),
+        ValueError(),
+    ],
+)
 def test_fetch_html_never_raises(error):
-    with patch(GET, side_effect=error):
+    with patch(SAFE_GET, side_effect=error):
         assert scraper.fetch_html("https://acme.com") is None
 
 
 def test_fetch_html_skips_empty_url():
-    with patch(GET) as get:
+    with patch(SAFE_GET) as get:
         assert scraper.fetch_html("") is None
     get.assert_not_called()
 
 
 def test_scrape_company_profile():
-    with patch(GET, return_value=ok_response(PAGE)):
+    with patch(SAFE_GET, return_value=ok_result(PAGE)):
         profile = scraper.scrape_company_profile("https://www.acme.com")
 
     assert profile == {
@@ -104,7 +140,7 @@ def test_scrape_company_profile():
 
 
 def test_scrape_company_profile_falls_back_to_domain_and_paragraph():
-    with patch(GET, return_value=ok_response("<html><body><p>Learning for students</p></body></html>")):
+    with patch(SAFE_GET, return_value=ok_result("<html><body><p>Learning for students</p></body></html>")):
         profile = scraper.scrape_company_profile("https://www.learnly.io")
 
     assert profile["name"] == "learnly.io"
@@ -112,8 +148,15 @@ def test_scrape_company_profile_falls_back_to_domain_and_paragraph():
     assert profile["industry"] == "edtech"
 
 
-def test_scrape_company_profile_raises_on_http_error():
-    response = ok_response("")
-    response.raise_for_status.side_effect = requests.HTTPError("500")
-    with patch(GET, return_value=response), pytest.raises(requests.HTTPError):
+def test_scrape_company_profile_cleans_hostile_title():
+    html = "<title>Evil\x00 \n  Co " + "x" * 400 + "</title><p>d</p>"
+    with patch(SAFE_GET, return_value=ok_result(html)):
+        name = scraper.scrape_company_profile("https://acme.com")["name"]
+    assert "\x00" not in name and "\n" not in name and len(name) == 255
+
+
+def test_scrape_company_profile_propagates_fetch_errors():
+    with patch(SAFE_GET, side_effect=UnsafeURLError("blocked")), pytest.raises(UnsafeURLError):
+        scraper.scrape_company_profile("https://acme.com")
+    with patch(SAFE_GET, side_effect=requests.HTTPError("500")), pytest.raises(requests.HTTPError):
         scraper.scrape_company_profile("https://acme.com")

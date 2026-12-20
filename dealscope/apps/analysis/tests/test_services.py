@@ -28,6 +28,15 @@ def test_replace_company_competitors_replaces_and_defaults(company, competitor):
     assert sorted(company.competitors.values_list("name", flat=True)) == ["New Co", "Unknown Competitor"]
 
 
+@pytest.mark.parametrize(
+    "website",
+    ["http://10.0.0.1", "javascript:x", "https://x:8080", "http://localhost", "http://169.254.169.254/", 5, None],
+)
+def test_replace_company_competitors_drops_unsafe_websites(company, website):
+    services.replace_company_competitors(company, [{"name": "Evil", "website": website}])
+    assert company.competitors.get().website == ""
+
+
 def test_track_skips_competitor_without_website(company):
     no_site = Competitor.objects.create(company=company, name="Ghost")
     assert services.track_competitor(no_site) == {"tracked": False, "reason": "no_website", "changes": 0}
@@ -139,3 +148,14 @@ def test_detects_headline_and_tech_changes_from_real_html(competitor, monkeypatc
     change = competitor.changes.get(change_type=Type.HEADLINE)
     assert (change.old_value, change.new_value) == ("Old headline", "New headline")
     assert competitor.changes.get(change_type=Type.TECH).new_value == "hubspot"
+
+
+def test_llm_competitor_name_and_reason_are_cleaned_and_capped(company):
+    services.replace_company_competitors(
+        company, [{"name": "Evil\x00\n" + "n" * 400, "website": "", "reason": "r" * 3000}]
+    )
+    saved = Competitor.objects.get(company=company)
+    assert len(saved.name) == 255
+    assert "\x00" not in saved.name
+    assert "\n" not in saved.name
+    assert len(saved.reason) == 1000

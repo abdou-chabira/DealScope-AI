@@ -3,6 +3,11 @@ from django.db import models
 
 User = get_user_model()
 
+# The only strings ever stored in Company.last_error (never raw exception text).
+MSG_FETCH_FAILED = "We couldn't fetch this website. Check that the URL is correct and the site is publicly reachable."
+MSG_UNSUPPORTED_PAGE = "This page is too large or isn't a web page we can analyze."
+MSG_PIPELINE_FAILED = "Analysis failed because of an internal error. Try again later."
+
 
 class Company(models.Model):
     class ProcessingStatus(models.TextChoices):

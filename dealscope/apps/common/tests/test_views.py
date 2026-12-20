@@ -1,5 +1,7 @@
 """Server-rendered views: health check, dashboard, signup, account settings, key secrecy."""
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -14,6 +16,14 @@ def test_healthz_reports_ok(client):
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
     assert "no-cache" in response["Cache-Control"]
+
+
+def test_healthz_does_not_leak_exception_text(client):
+    with patch("apps.common.views.connection.cursor", side_effect=RuntimeError("secret dsn host=10.0.0.5")):
+        response = client.get(reverse("healthz"))
+    assert response.status_code == 503
+    assert response.json() == {"status": "error"}
+    assert "secret" not in response.content.decode()
 
 
 def test_home_renders_for_anonymous_user(client):

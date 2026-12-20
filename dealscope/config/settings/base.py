@@ -31,6 +31,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.common.middleware.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -125,6 +126,9 @@ FALLBACK_AI_BASE_URL = os.getenv("FALLBACK_AI_BASE_URL", "https://api.groq.com/o
 
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")
+# Backstop above safe_get's own deadline: a stuck task must not hold a worker slot forever.
+CELERY_TASK_SOFT_TIME_LIMIT = int(os.getenv("CELERY_TASK_SOFT_TIME_LIMIT", "120"))
+CELERY_TASK_TIME_LIMIT = int(os.getenv("CELERY_TASK_TIME_LIMIT", "150"))
 CELERY_BEAT_SCHEDULE = {
     "collect-signals-daily": {
         "task": "apps.signals.tasks.collect_signals_for_all_companies",
@@ -142,3 +146,25 @@ CELERY_BEAT_SCHEDULE = {
 
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
+
+# Content-Security-Policy (see docs/specs/ssrf-and-outreach-xss/design.md). Enforced by default;
+# CSP_REPORT_ONLY=true is a rollback switch only.
+CSP_REPORT_ONLY = os.getenv("CSP_REPORT_ONLY", "false").lower() in {"1", "true", "yes"}
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+# Outbound fetch limits for apps.common.services.safe_fetch.
+SAFE_FETCH_MAX_BYTES = int(os.getenv("SAFE_FETCH_MAX_BYTES", str(2 * 1024 * 1024)))
+SAFE_FETCH_MAX_REDIRECTS = int(os.getenv("SAFE_FETCH_MAX_REDIRECTS", "3"))

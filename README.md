@@ -234,7 +234,7 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-In a second terminal with the same environment, start the worker: `celery -A config worker -l info`.
+In a second terminal with the same environment, start the worker: `celery -A config worker -P prefork -l info`.
 For the nightly jobs, also run `celery -A config beat -l info`.
 
 Then open http://localhost:8000/signup/. You can add your own OpenAI key at `/account/settings/`.

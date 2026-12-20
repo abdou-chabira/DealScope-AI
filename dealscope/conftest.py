@@ -1,7 +1,9 @@
 """Shared pytest fixtures for DealScope. Add reusable fixtures here."""
 
+import ipaddress
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -16,13 +18,27 @@ from apps.companies.models import Company
 
 # --------------------------------------------------------------------------- network guard
 @pytest.fixture(autouse=True)
-def _block_network(monkeypatch):
-    """Fail loudly if any test reaches a real HTTP endpoint (requests or httpx/OpenAI)."""
+def _block_network(monkeypatch, request):
+    """Fail loudly if any test reaches a real HTTP endpoint (requests or httpx/OpenAI).
+
+    `@pytest.mark.allow_local_network` opts a test out for loopback destinations only.
+    """
+    real_send = requests.adapters.HTTPAdapter.send
 
     def _refuse(*args, **kwargs):
         raise RuntimeError("Network access is disabled in tests — mock the boundary instead.")
 
-    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", _refuse)
+    def _loopback_only(self, req, *args, **kwargs):
+        try:
+            allowed = ipaddress.ip_address(urlsplit(req.url).hostname or "").is_loopback
+        except ValueError:
+            allowed = False
+        if not allowed:
+            raise RuntimeError(f"Only loopback is reachable in allow_local_network tests, not {req.url}")
+        return real_send(self, req, *args, **kwargs)
+
+    allow_local = request.node.get_closest_marker("allow_local_network") is not None
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", _loopback_only if allow_local else _refuse)
     monkeypatch.setattr(httpx.Client, "send", _refuse)
 
 

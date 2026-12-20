@@ -12,7 +12,9 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def collect_signals_for_company_task(company_id: int) -> dict[str, int]:
-    company = Company.objects.select_related("owner", "owner__profile").get(id=company_id)
+    company = Company.objects.select_related("owner", "owner__profile").filter(id=company_id).first()
+    if company is None:  # deleted between fan-out and execution
+        return {"company_id": company_id, "created": 0}
     created = collect_signals_for_company(company)
     # Re-score immediately so fresh signals move the readiness score.
     upsert_buyer_readiness_score(company)
@@ -21,13 +23,8 @@ def collect_signals_for_company_task(company_id: int) -> dict[str, int]:
 
 @shared_task
 def collect_signals_for_all_companies() -> dict[str, int]:
-    processed = 0
-    created_total = 0
-    for company in Company.objects.select_related("owner", "owner__profile").iterator():
-        try:
-            created_total += collect_signals_for_company(company)
-            upsert_buyer_readiness_score(company)
-            processed += 1
-        except Exception as exc:  # noqa: BLE001 - keep the nightly run going
-            logger.warning("Signal collection failed for company %s: %s", company.id, exc)
-    return {"processed": processed, "created": created_total}
+    """Fan out one task per company so each gets its own Celery time budget."""
+    ids = list(Company.objects.values_list("id", flat=True))
+    for company_id in ids:
+        collect_signals_for_company_task.delay(company_id)
+    return {"queued": len(ids)}

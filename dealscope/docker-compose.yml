@@ -36,7 +36,7 @@ services:
     depends_on:
       - redis
       - web
-    command: celery -A config worker --loglevel=info
+    command: celery -A config worker -P prefork --loglevel=info
 
   celery-beat:
     build: .

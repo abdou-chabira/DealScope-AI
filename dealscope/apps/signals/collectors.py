@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import logging
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from apps.common.services import scraper
 from apps.common.services.ai import extract_intent_signals
 from apps.common.services.credentials import resolve_ai_credentials
@@ -44,6 +46,8 @@ class BaseSignalCollector:
     def _safe_collect(self, company: Company) -> list[dict]:
         try:
             return self.collect(company)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # noqa: BLE001 - one bad source must not break the run
             logger.warning("Signal collector %s failed for %s: %s", type(self).__name__, company.url, exc)
             return []

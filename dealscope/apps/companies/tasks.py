@@ -1,8 +1,24 @@
+import logging
+
 import requests
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 
-from .models import Company
+from apps.common.services.safe_fetch import FetchError, ResponseTooLargeError, UnsupportedContentError
+
+from .models import MSG_FETCH_FAILED, MSG_PIPELINE_FAILED, MSG_UNSUPPORTED_PAGE, Company
 from .services import run_company_intelligence_pipeline
+
+logger = logging.getLogger(__name__)
+
+
+def _public_error_message(exc: Exception) -> str:
+    """Map an exception to one of three fixed messages; exception text never reaches the DB."""
+    if isinstance(exc, (ResponseTooLargeError, UnsupportedContentError)):
+        return MSG_UNSUPPORTED_PAGE
+    if isinstance(exc, (FetchError, requests.RequestException, SoftTimeLimitExceeded)):
+        return MSG_FETCH_FAILED
+    return MSG_PIPELINE_FAILED
 
 
 # Only transient network failures (scraping the target site) are worth retrying.
@@ -27,6 +43,7 @@ def run_company_pipeline(self, company_id: int) -> None:
 
     except Exception as exc:
         company.status = Company.ProcessingStatus.FAILED
-        company.last_error = str(exc)
+        logger.warning("Pipeline failed for company %s (%s)", company.id, type(exc).__name__, exc_info=True)
+        company.last_error = _public_error_message(exc)
         company.save(update_fields=["status", "last_error", "updated_at"])
         raise
