@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -14,6 +16,8 @@ from .forms import AccountSettingsForm, SignUpForm
 from .models import UserProfile
 from .services.credentials import update_ai_settings
 
+logger = logging.getLogger(__name__)
+
 
 @never_cache
 def healthz(request):
@@ -21,8 +25,9 @@ def healthz(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
-    except Exception as exc:  # pragma: no cover - defensive
-        return JsonResponse({"status": "error", "database": str(exc)}, status=503)
+    except Exception:
+        logger.exception("Health check: database probe failed")
+        return JsonResponse({"status": "error"}, status=503)
     return JsonResponse({"status": "ok"})
 
 

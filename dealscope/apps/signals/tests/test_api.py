@@ -76,13 +76,20 @@ def test_company_task_collects_then_rescores(company):
     assert BuyerReadinessScore.objects.filter(company=company).exists()
 
 
-def test_nightly_task_continues_after_one_company_fails(company, foreign_company):
-    def flaky(c):
-        if c.id == company.id:
-            raise RuntimeError("boom")
-        return 1
-
-    with patch("apps.signals.tasks.collect_signals_for_company", side_effect=flaky):
+def test_nightly_task_fans_out_one_task_per_company(company, foreign_company):
+    with patch("apps.signals.tasks.collect_signals_for_company_task.delay") as delay:
         result = collect_signals_for_all_companies()
 
-    assert result == {"processed": 1, "created": 1}
+    assert result == {"queued": 2}
+    assert {call.args[0] for call in delay.call_args_list} == {company.id, foreign_company.id}
+
+
+def test_company_task_tolerates_deleted_company(company):
+    company_id = company.id
+    company.delete()
+
+    with patch("apps.signals.tasks.collect_signals_for_company") as collect:
+        result = collect_signals_for_company_task(company_id)
+
+    assert result == {"company_id": company_id, "created": 0}
+    collect.assert_not_called()

@@ -133,17 +133,25 @@ def test_ingest_is_idempotent_for_trailing_slash(auth_client, user):
     assert Company.objects.filter(owner=user).count() == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="SECURITY DEFECT: ingest accepts internal/metadata URLs (SSRF). Remove xfail once URLs are validated.",
-)
 @pytest.mark.parametrize(
-    "url", ["http://169.254.169.254/latest/meta-data", "http://127.0.0.1:6379", "http://localhost/admin"]
+    "url",
+    [
+        "http://169.254.169.254/latest/meta-data",
+        "http://127.0.0.1:6379",
+        "http://localhost/admin",
+        "http://[::1]/",
+        "https://acme.com:8080",
+        "https://user:pw@acme.com",
+        "ftp://acme.com",
+    ],
 )
-def test_ingest_rejects_internal_network_urls(auth_client, url):
-    with patch(DELAY):
+def test_ingest_rejects_internal_network_urls(auth_client, user, url):
+    with patch(DELAY) as delay:
         response = auth_client.post(reverse("company-ingest"), {"url": url}, format="json")
     assert response.status_code == 400
+    assert "url" in response.json()
+    delay.assert_not_called()
+    assert not Company.objects.filter(owner=user).exists()
 
 
 # --------------------------------------------------------------------------- reprocess
@@ -204,3 +212,23 @@ def test_list_ignores_malformed_filters(auth_client, scored_companies):
     response = auth_client.get(reverse("company-list"), {"min_readiness": "abc", "ordering": "owner__password"})
     assert response.status_code == 200
     assert len(response.json()) == 3
+
+
+def test_ingest_400_message_matches_contract_for_private_address(auth_client):
+    response = auth_client.post(reverse("company-ingest"), {"url": "http://10.0.0.1"}, format="json")
+    assert response.status_code == 400
+    assert response.json() == {"url": ["This URL points to a private or local network address and can't be analyzed."]}
+
+
+@pytest.mark.parametrize(
+    "url,message",
+    [
+        ("ftp://acme.com", "Only http:// and https:// URLs are supported."),
+        ("https://user:pw@acme.com", "Remove the username or password from the URL."),
+        ("https://acme.com:6379", "Custom ports aren't supported. Use the site's normal address."),
+    ],
+)
+def test_ingest_400_message_text_matches_contract(auth_client, url, message):
+    response = auth_client.post(reverse("company-ingest"), {"url": url}, format="json")
+    assert response.status_code == 400
+    assert response.json() == {"url": [message]}

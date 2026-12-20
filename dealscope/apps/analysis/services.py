@@ -2,9 +2,13 @@ import hashlib
 import logging
 from collections.abc import Iterable
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from apps.common.services import scraper
 from apps.common.services.ai import summarize_competitor_change
 from apps.common.services.credentials import resolve_ai_credentials
+from apps.common.services.safe_fetch import UnsafeURLError, check_url_syntax
+from apps.common.text import clean_text
 from apps.companies.models import Company
 
 from .models import Competitor, CompetitorChange, CompetitorSnapshot
@@ -15,14 +19,25 @@ PRICING_KEYWORDS = ["pricing", "plans", "price", "buy"]
 PRICING_TEXT_LIMIT = 1500
 
 
+def _safe_website(value: object) -> str:
+    """LLM-provided websites are untrusted: keep one only if it passes the outbound-URL syntax check."""
+    if not isinstance(value, str) or len(value) > 200:
+        return ""
+    try:
+        check_url_syntax(value.strip())
+    except UnsafeURLError:
+        return ""
+    return value.strip()
+
+
 def replace_company_competitors(company: Company, competitors: Iterable[dict[str, str]]) -> None:
     Competitor.objects.filter(company=company).delete()
     for competitor in competitors:
         Competitor.objects.create(
             company=company,
-            name=(competitor.get("name") or "Unknown Competitor")[:255],
-            website=competitor.get("website", ""),
-            reason=competitor.get("reason", ""),
+            name=clean_text(competitor.get("name"), 255, single_line=True) or "Unknown Competitor",
+            website=_safe_website(competitor.get("website")),
+            reason=clean_text(competitor.get("reason"), 1000),
         )
 
 
@@ -166,6 +181,8 @@ def track_company_competitors(company: Company) -> dict:
     for competitor in company.competitors.all():
         try:
             result = track_competitor(competitor, api_key=api_key, allow_openai=allow_openai)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # noqa: BLE001 - one competitor must not break the batch
             logger.warning("Competitor tracking failed for %s: %s", competitor.website, exc)
             continue

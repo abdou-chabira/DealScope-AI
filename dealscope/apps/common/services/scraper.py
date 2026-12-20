@@ -1,9 +1,14 @@
-from urllib.parse import urljoin, urlparse
+import logging
+from urllib.parse import urldefrag, urljoin, urlparse
 
-import requests
 from bs4 import BeautifulSoup
+from celery.exceptions import SoftTimeLimitExceeded
 
-DEFAULT_HEADERS = {"User-Agent": "DealScopeBot/1.0"}
+from apps.common.text import clean_text
+
+from .safe_fetch import UnsafeURLError, safe_get
+
+logger = logging.getLogger(__name__)
 
 
 INDUSTRY_HINTS = {
@@ -24,9 +29,9 @@ TECH_HINTS = {
 
 
 def scrape_company_profile(url: str) -> dict:
-    response = requests.get(url, timeout=15, headers={"User-Agent": "DealScopeBot/1.0"})
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
+    """Fetch and profile a company site. Raises on any fetch failure (the pipeline must fail)."""
+    result = safe_get(url)
+    soup = BeautifulSoup(result.text, "html.parser")
 
     title = (soup.title.string or "").strip() if soup.title else ""
     meta_description = ""
@@ -40,14 +45,15 @@ def scrape_company_profile(url: str) -> dict:
         paragraph = p_tag.get_text(" ", strip=True)
 
     description = meta_description or paragraph or title
+    description = clean_text(description, 5000)
     industry = detect_industry(description)
-    tech_stack = detect_tech_stack(response.text)
+    tech_stack = detect_tech_stack(result.text)
 
     parsed = urlparse(url)
     inferred_name = parsed.netloc.replace("www.", "")
 
     return {
-        "name": title[:255] or inferred_name,
+        "name": clean_text(title, 255, single_line=True) or inferred_name,
         "description": description,
         "industry": industry,
         "tech_stack": tech_stack,
@@ -78,10 +84,14 @@ def fetch_html(url: str, timeout: int = 15) -> str | None:
     if not url:
         return None
     try:
-        response = requests.get(url, timeout=timeout, headers=DEFAULT_HEADERS)
-        response.raise_for_status()
-        return response.text
-    except Exception:
+        return safe_get(url, timeout=(5, timeout)).text
+    except UnsafeURLError as exc:
+        logger.info("Blocked outbound fetch to %s: %s", url, exc)
+        return None
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception as exc:
+        logger.debug("Fetch failed for %s: %s", url, exc)
         return None
 
 
@@ -111,11 +121,26 @@ def extract_meta_description(html: str) -> str:
     return ""
 
 
+def _same_site(base_url: str, candidate_url: str) -> bool:
+    """Same host, or a subdomain of the base host (leading ``www.`` ignored)."""
+    base_host = (urlparse(base_url).hostname or "").rstrip(".").lower().removeprefix("www.")
+    cand_host = (urlparse(candidate_url).hostname or "").rstrip(".").lower()
+    if not base_host or not cand_host:
+        return False
+    return cand_host == base_host or cand_host.endswith("." + base_host)
+
+
 def find_internal_link(base_url: str, html: str, keywords: list[str]) -> str | None:
-    """Return the first internal link whose href or anchor text matches a keyword."""
+    """Return the first same-site link whose href or anchor text matches a keyword.
+
+    Links to other sites are skipped so a scraped page can't steer our fetches elsewhere.
+    """
     soup = BeautifulSoup(html, "html.parser")
     for anchor in soup.find_all("a", href=True):
         haystack = f"{anchor['href']} {anchor.get_text(' ', strip=True)}".lower()
-        if any(keyword in haystack for keyword in keywords):
-            return urljoin(base_url, anchor["href"])
+        if not any(keyword in haystack for keyword in keywords):
+            continue
+        candidate, _fragment = urldefrag(urljoin(base_url, anchor["href"].strip()))
+        if urlparse(candidate).scheme in {"http", "https"} and _same_site(base_url, candidate):
+            return candidate
     return None

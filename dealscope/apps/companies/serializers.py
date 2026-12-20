@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 from rest_framework import serializers
 
 from apps.analysis.serializers import CompetitorSerializer
+from apps.common.services.safe_fetch import UnsafeURLError, check_url_syntax
 from apps.insights.models import BuyerReadinessScore, CompanyInsight
 from apps.outreach.serializers import OutreachMessageSerializer
 
@@ -16,6 +17,10 @@ class CompanyCreateSerializer(serializers.Serializer):
         parsed = urlparse(value)
         if not parsed.scheme or not parsed.netloc:
             raise serializers.ValidationError("Enter a valid URL.")
+        try:
+            check_url_syntax(value)
+        except UnsafeURLError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
         return value.rstrip("/")
 
 
