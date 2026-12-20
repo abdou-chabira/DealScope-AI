@@ -40,6 +40,12 @@ The UI is `templates/index.html` (one page, design tokens in `:root`, `fetch()` 
 
 ## Commits & PRs
 
+- **`main` is protected.** Never commit on, merge into or push to `main`. Work on a
+  `<type>/<topic>` branch (`git switch -c feat/csv-export`; use `--no-track` when branching from
+  `origin/main` so `git push` can't target main), push it, and open a pull request. CI must pass
+  before merging. This is enforced by a GitHub ruleset, `.githooks/` (run
+  `git config core.hooksPath .githooks` once per clone) and `.claude/hooks/guard-main.py`.
+
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(signals): add funding collector`,
   `fix(scraper): block private IPs`, `test(insights): cover weekly delta`, `chore: …`, `docs: …`.
 - Imperative mood, ≤72-char subject, body explains *why*. One logical change per commit —

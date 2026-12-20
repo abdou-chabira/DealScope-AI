@@ -207,6 +207,16 @@ flowchart LR
 	PROFILE -.per-user key.-> AI
 ```
 
+## Contributing
+
+`main` is protected: changes land only through pull requests with passing CI (tests, ruff lint and format, migration check). After cloning, enable the local guards once:
+
+```bash
+git config core.hooksPath .githooks   # refuses commits on main and pushes to main
+```
+
+Then work on a branch (`git switch -c feat/<topic>`), push it and open a PR using the template.
+
 ## Run locally
 
 You need Python 3.12+ and Redis. The development settings use SQLite, so no database setup is needed.
